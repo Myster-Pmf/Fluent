@@ -16,7 +16,11 @@ import { RoleplayModule } from '@/pages/RoleplayModule';
 import { Progress } from '@/pages/Progress';
 import { Leaderboard } from '@/pages/Leaderboard';
 import { Settings } from '@/pages/Settings';
+import { AdminLayout } from '@/pages/admin/AdminLayout';
 import { AdminDashboard } from '@/pages/admin/AdminDashboard';
+import { AdminUsers } from '@/pages/admin/AdminUsers';
+import { AdminContent } from '@/pages/admin/AdminContent';
+import { AdminAIConfig } from '@/pages/admin/AdminAIConfig';
 
 const router = createBrowserRouter([
   {
@@ -32,12 +36,21 @@ const router = createBrowserRouter([
       { path: 'roleplay', element: <RoleplayModule /> },
       { path: 'progress', element: <Progress /> },
       { path: 'leaderboard', element: <Leaderboard /> },
-      { path: 'settings', element: <Settings /> },
-      { path: 'admin', element: <AdminDashboard /> },
-      { path: '*', element: <Navigate to="/" replace /> },
-    ],
-  },
-]);
+        { path: 'settings', element: <Settings /> },
+        { path: '*', element: <Navigate to="/" replace /> },
+      ],
+    },
+    {
+      path: '/admin',
+      element: <AdminLayout />,
+      children: [
+        { index: true, element: <AdminDashboard /> },
+        { path: 'users', element: <AdminUsers /> },
+        { path: 'content', element: <AdminContent /> },
+        { path: 'config', element: <AdminAIConfig /> },
+      ],
+    },
+  ]);
 
 export default function App() {
   const { loadProgress } = useProgressStore();

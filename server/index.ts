@@ -21,6 +21,39 @@ const app = new Hono<{
 
 app.use('*', cors());
 
+import { verifyToken } from './lib/auth';
+import { authRouter } from './routes/auth';
+import { progressRouter } from './routes/progress';
+import { adminRouter } from './routes/admin';
+import { leaderboardRouter } from './routes/leaderboard';
+import { geminiProxyRouter } from './routes/gemini-proxy';
+import { filesRouter } from './routes/files';
+
+// Auth Middleware Hook
+const authMiddleware = async (c: any, next: any) => {
+  const authHeader = c.req.header('Authorization');
+  if (authHeader && authHeader.startsWith('Bearer ')) {
+    const token = authHeader.split(' ')[1];
+    try {
+      const payload = await verifyToken(token, c.env.JWT_SECRET);
+      c.set('user', payload);
+    } catch(e) {
+      // invalid token, just leave user undefined
+    }
+  }
+  await next();
+};
+
+app.use('*', authMiddleware);
+
+// Mount routers
+app.route('/api/auth', authRouter);
+app.route('/api/progress', progressRouter);
+app.route('/api/admin', adminRouter);
+app.route('/api/leaderboard', leaderboardRouter);
+app.route('/api/files', filesRouter);
+app.route('/gemini-proxy', geminiProxyRouter);
+
 app.get('/api/health', (c) => c.json({ status: 'ok', timestamp: new Date() }));
 
 app.get('/api/config/public', (c) => c.json({
@@ -31,35 +64,8 @@ app.get('/api/config/public', (c) => c.json({
   }
 }));
 
-// Placeholder Auth
-app.post('/api/auth/login', async (c) => {
-  const body = await c.req.json();
-  if (body.email && body.password) {
-    return c.json({
-      token: 'mock_jwt_token',
-      user: { id: 'mock_user', displayName: 'Cloud User', email: body.email, role: 'user' }
-    });
-  }
-  return c.json({ error: 'Invalid config' }, 400);
-});
-
-// Mock Progress
-app.get('/api/progress', (c) => {
-  return c.json({
-    id: 'mock_user',
-    totalXp: 1200,
-    currentStreak: 3,
-    longestStreak: 5,
-    totalSessionsCompleted: 10,
-    totalMinutesPracticed: 180,
-    level: 3,
-    lastSessionDate: new Date().toISOString().split('T')[0],
-    updatedAt: new Date()
-  });
-});
-
-app.get('/api/sessions/today', (c) => {
-  return c.json(null); // No session today
+app.get('/debug', (c) => {
+  return c.text('Fluent API running on Cloudflare Workers (Full routers enabled)');
 });
 
 app.get('/debug', (c) => {
