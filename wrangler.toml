@@ -1,0 +1,20 @@
+name = "fluent-api"
+main = "server/index.ts"
+compatibility_date = "2025-01-01"
+compatibility_flags = ["nodejs_compat"]
+
+[vars]
+APP_ENV = "production"
+MAX_ROLEPLAY_MINUTES_PER_DAY = "30"
+MAX_API_CALLS_PER_DAY = "50"
+MAX_PASSAGE_GENS_PER_DAY = "10"
+CORS_ORIGIN = "https://your-app.vercel.app"
+
+# KV Namespaces — replace IDs after running: wrangler kv:namespace create "APP_CONFIG"
+# [[kv_namespaces]]
+# binding = "APP_CONFIG"
+# id = "your-kv-namespace-id"
+
+# [[kv_namespaces]]
+# binding = "RATE_LIMITS"
+# id = "your-rate-limits-kv-id"
