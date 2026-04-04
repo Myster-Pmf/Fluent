@@ -128,9 +128,40 @@ export interface UserProgress {
 export interface LevelInfo {
   level: number;
   title: string;
-  xpRequired: number;
+  currentXP: number;
+  requiredXP: number;
   xpForNext: number;
   progressPercent: number;
+}
+
+export function getLevelInfo(totalXp: number): LevelInfo {
+  // Simple formula: level = floor(sqrt(totalXp / 100)) + 1
+  // Meaning:
+  // Lvl 1: 0 XP
+  // Lvl 2: 100 XP
+  // Lvl 3: 400 XP
+  // Lvl 4: 900 XP
+  const level = Math.floor(Math.sqrt(totalXp / 100)) + 1;
+  const currentLevelBaseXp = Math.pow(level - 1, 2) * 100;
+  const nextLevelBaseXp = Math.pow(level, 2) * 100;
+  
+  const xpIntoLevel = totalXp - currentLevelBaseXp;
+  const xpRequiredForNext = nextLevelBaseXp - currentLevelBaseXp;
+  const progressPercent = Math.min(100, Math.max(0, (xpIntoLevel / xpRequiredForNext) * 100));
+
+  let title = "Beginner Speaker";
+  if (level >= 3) title = "Confident Converser";
+  if (level >= 6) title = "Fluent Speaker";
+  if (level >= 10) title = "Master Orator";
+
+  return {
+    level,
+    title,
+    currentXP: totalXp,
+    requiredXP: nextLevelBaseXp,
+    xpForNext: nextLevelBaseXp - totalXp,
+    progressPercent
+  };
 }
 
 // ─── Achievements ─────────────────────────────────────────────────────────────
@@ -149,17 +180,18 @@ export interface Achievement {
 
 // ─── Leaderboard ──────────────────────────────────────────────────────────────
 
-export type LeaderboardPeriod = 'week' | 'month' | 'all';
+export type LeaderboardPeriod = 'daily' | 'weekly' | 'all_time';
 
 export interface LeaderboardEntry {
   id: string;
   userId: string;
   username: string;
-  displayName?: string;
+  displayName: string;
   avatarUrl?: string;
-  weeklyXp: number;
-  monthlyXp: number;
-  allTimeXp: number;
+  totalXp: number;
+  weeklyXp?: number;
+  monthlyXp?: number;
+  allTimeXp?: number;
   currentStreak: number;
   rank: number;
   rankChange?: number;
@@ -302,3 +334,5 @@ export interface ErrorLog {
   resolved: boolean;
   createdAt: Date;
 }
+
+
