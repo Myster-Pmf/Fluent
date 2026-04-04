@@ -39,7 +39,7 @@ export function assembleRecording(chunks: Blob[], mimeType: string): Blob {
 
 export interface WaveformAnalyser {
   analyser: AnalyserNode;
-  dataArray: Uint8Array;
+  dataArray: Uint8Array<ArrayBuffer>;
   audioContext: AudioContext;
 }
 
@@ -52,11 +52,11 @@ export function createWaveformAnalyser(stream: MediaStream): WaveformAnalyser {
   const source = audioContext.createMediaStreamSource(stream);
   source.connect(analyser);
 
-  const dataArray = new Uint8Array(analyser.frequencyBinCount);
+  const dataArray = new Uint8Array(new ArrayBuffer(analyser.frequencyBinCount));
   return { analyser, dataArray, audioContext };
 }
 
-export function getWaveformData(analyser: AnalyserNode, dataArray: Uint8Array): number[] {
+export function getWaveformData(analyser: AnalyserNode, dataArray: Uint8Array<ArrayBuffer>): number[] {
   analyser.getByteTimeDomainData(dataArray);
   const bars: number[] = [];
   const step = Math.floor(dataArray.length / 60);

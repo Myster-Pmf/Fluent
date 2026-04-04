@@ -19,7 +19,9 @@ interface AppState {
 export const useAppStore = create<AppState>((set) => ({
   mode: getAppMode(),
   theme: (localStorage.getItem('fluent_theme') as Theme) || 'system',
-  user: null, // Populated via auth in cloud mode
+  user: localStorage.getItem('fluent_mode') === 'local' && localStorage.getItem('fluent_name') 
+    ? { id: 'local', displayName: localStorage.getItem('fluent_name')!, role: 'user', createdAt: new Date() }
+    : null,
   isOnboarded: localStorage.getItem('fluent_onboarded') === 'true',
   serverConfig: null,
 

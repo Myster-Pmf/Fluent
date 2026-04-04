@@ -72,10 +72,10 @@ export async function generateTTS(text: string, voiceName: string = 'Puck'): Pro
 
     if (mimeType.includes('audio/L16') || mimeType.includes('audio/pcm')) {
       const wavBytes = wrapPCMToWav(bytes, sampleRate, 16, 1);
-      return new Blob([wavBytes], { type: 'audio/wav' });
+      return new Blob([wavBytes.buffer as ArrayBuffer], { type: 'audio/wav' });
     }
     
-    return new Blob([bytes], { type: mimeType });
+    return new Blob([bytes.buffer as ArrayBuffer], { type: mimeType });
   } catch(e: any) {
       throw new Error(`Failed to parse TTS response: ${e.message}`);
   }

@@ -66,11 +66,12 @@ export function getLevelInfo(totalXp: number): LevelInfo {
   return {
     level: currentLevel.level,
     title: currentLevel.title,
-    xpRequired: currentLevel.xp,
-    xpForNext: nextLevel.xp,
+    currentXP: totalXp,
+    requiredXP: nextLevel.xp,
+    xpForNext: nextLevel.xp - totalXp,
     progressPercent,
   };
-}
+};
 
 // ─── Achievements ─────────────────────────────────────────────────────────────
 
@@ -190,7 +191,8 @@ export const ACHIEVEMENTS: Achievement[] = [
 export const DEFAULT_SETTINGS: AppSettings = {
   theme: 'system',
   difficulty: 'intermediate',
-  reminderEnabled: true,
+  notificationsEnabled: true,
+  defaultVoice: 'Aoede',
   reminderTime: '19:00',
   dailyDurationMinutes: 30,
   moduleOrder: ['podcast', 'passage', 'phrases', 'roleplay'],

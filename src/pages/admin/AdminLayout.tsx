@@ -1,5 +1,5 @@
 import { Outlet, Navigate, NavLink } from 'react-router-dom';
-import { Shield, Home, Users, Database, LogOut } from 'lucide-react';
+import { Shield, Home, Users, Database, LogOut, Settings, BarChart2, HardDrive, Headphones } from 'lucide-react';
 import { useAppStore } from '@/store/useAppStore';
 
 export function AdminLayout() {
@@ -43,7 +43,41 @@ export function AdminLayout() {
             <Database size={18} /> Global Content
           </NavLink>
           
+          <NavLink 
+            to="/admin/config" 
+            className={({isActive}) => `flex items-center gap-3 px-4 py-3 rounded-xl transition-colors ${isActive ? 'bg-bg-tertiary text-text-primary font-medium' : 'text-text-secondary hover:bg-bg-tertiary/50'}`}
+          >
+            <Settings size={18} /> AI Config
+          </NavLink>
+
+          <NavLink 
+            to="/admin/media" 
+            className={({isActive}) => `flex items-center gap-3 px-4 py-3 rounded-xl transition-colors ${isActive ? 'bg-bg-tertiary text-text-primary font-medium' : 'text-text-secondary hover:bg-bg-tertiary/50'}`}
+          >
+            <Headphones size={18} /> Media Library
+          </NavLink>
+
+          <NavLink 
+            to="/admin/storage" 
+            className={({isActive}) => `flex items-center gap-3 px-4 py-3 rounded-xl transition-colors ${isActive ? 'bg-bg-tertiary text-text-primary font-medium' : 'text-text-secondary hover:bg-bg-tertiary/50'}`}
+          >
+            <HardDrive size={18} /> Storage
+          </NavLink>
+
+          <NavLink 
+            to="/admin/logs" 
+            className={({isActive}) => `flex items-center gap-3 px-4 py-3 rounded-xl transition-colors ${isActive ? 'bg-bg-tertiary text-text-primary font-medium' : 'text-text-secondary hover:bg-bg-tertiary/50'}`}
+          >
+            <BarChart2 size={18} /> System Logs
+          </NavLink>
+
           <div className="mt-auto pt-4 border-t border-bg-tertiary">
+            <NavLink 
+              to="/admin/settings" 
+              className={({isActive}) => `mb-2 flex items-center gap-3 px-4 py-3 rounded-xl transition-colors ${isActive ? 'bg-bg-tertiary text-text-primary font-medium' : 'text-text-secondary hover:bg-bg-tertiary/50'}`}
+            >
+              <Settings size={18} /> App Settings
+            </NavLink>
             <NavLink 
               to="/home" 
               className="flex items-center gap-3 px-4 py-3 rounded-xl transition-colors text-text-muted hover:text-text-primary hover:bg-bg-tertiary/30"

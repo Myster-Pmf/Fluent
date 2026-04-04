@@ -270,7 +270,8 @@ export interface ServerConfig {
 export interface AppSettings {
   theme: Theme;
   difficulty: Difficulty;
-  reminderEnabled: boolean;
+  notificationsEnabled: boolean;
+  defaultVoice: string;
   reminderTime: string; // "HH:MM"
   dailyDurationMinutes: number;
   moduleOrder: ModuleType[];

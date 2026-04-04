@@ -14,18 +14,6 @@ export function ToastProvider() {
           background: 'var(--bg-secondary)',
           color: 'var(--text-primary)',
         },
-        success: {
-          iconTheme: {
-            primary: 'var(--success)',
-            secondary: 'white',
-          },
-        },
-        error: {
-          iconTheme: {
-            primary: 'var(--danger)',
-            secondary: 'white',
-          },
-        },
       }}
     />
   );

@@ -105,7 +105,6 @@ export class GeminiLiveSession {
     const wsUrl = `${getAPIURL().replace('http', 'ws')}/gemini-proxy`;
 
     const ws = new WebSocket(wsUrl);
-    ws.setProtocol?.(''); // some environments need this
 
     // Send auth token as first message
     ws.onopen = () => {
@@ -168,12 +167,13 @@ export class GeminiLiveSession {
 
       const inputData = event.inputBuffer.getChannelData(0);
       const pcm16 = this.float32ToPCM16(inputData);
+      const pcm16Buffer = pcm16.buffer as ArrayBuffer;
 
       if (this.session && !onChunk) {
         // Direct Gemini session
-        this.session.sendRealtimeInput({ audio: { data: this.arrayBufferToBase64(pcm16.buffer), mimeType: 'audio/pcm;rate=16000' } });
+        this.session.sendRealtimeInput({ audio: { data: this.arrayBufferToBase64(pcm16Buffer), mimeType: 'audio/pcm;rate=16000' } });
       } else if (onChunk) {
-        onChunk(pcm16.buffer);
+        onChunk(pcm16Buffer);
       }
     };
   }
@@ -217,7 +217,8 @@ export class GeminiLiveSession {
     }
 
     const buffer = this.outputAudioContext.createBuffer(1, samples.length, RECEIVE_SAMPLE_RATE);
-    buffer.copyToChannel(samples, 0);
+    const samplesFixed = new Float32Array(samples.buffer as ArrayBuffer);
+    buffer.copyToChannel(samplesFixed, 0);
 
     const source = this.outputAudioContext.createBufferSource();
     source.buffer = buffer;

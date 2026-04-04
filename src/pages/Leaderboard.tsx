@@ -21,13 +21,13 @@ export function Leaderboard() {
     } else {
       // Mock data for local mode display
       setEntries([
-        { userId: '1', displayName: 'Sarah M.', totalXp: 4500, avatarUrl: undefined },
-        { userId: '2', displayName: 'David K.', totalXp: 4200, avatarUrl: undefined },
-        { userId: '3', displayName: 'Local User (You)', totalXp: 3100, avatarUrl: undefined },
-        { userId: '4', displayName: 'Elena G.', totalXp: 2800, avatarUrl: undefined },
-        { userId: '5', displayName: 'Michael B.', totalXp: 1500, avatarUrl: undefined },
+        { id: 'e1', userId: '1', username: 'sarah', displayName: 'Sarah M.', totalXp: 4500, currentStreak: 5, rank: 1, level: 12 },
+        { id: 'e2', userId: '2', username: 'david', displayName: 'David K.', totalXp: 4200, currentStreak: 3, rank: 2, level: 10 },
+        { id: 'e3', userId: '3', username: 'local_user', displayName: 'Local User (You)', totalXp: 3100, currentStreak: 12, rank: 3, level: 8 },
+        { id: 'e4', userId: '4', username: 'elena', displayName: 'Elena G.', totalXp: 2800, currentStreak: 2, rank: 4, level: 7 },
+        { id: 'e5', userId: '5', username: 'michael', displayName: 'Michael B.', totalXp: 1500, currentStreak: 1, rank: 5, level: 5 },
       ]);
-      setMyRank({ rank: 3, entry: { userId: '3', displayName: 'Local User (You)', totalXp: 3100, avatarUrl: undefined } });
+      setMyRank({ rank: 3, entry: { id: 'e3', userId: '3', username: 'local_user', displayName: 'Local User (You)', totalXp: 3100, currentStreak: 12, rank: 3, level: 8 } });
     }
   }, [mode, period]);
 

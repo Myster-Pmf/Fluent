@@ -21,6 +21,10 @@ import { AdminDashboard } from '@/pages/admin/AdminDashboard';
 import { AdminUsers } from '@/pages/admin/AdminUsers';
 import { AdminContent } from '@/pages/admin/AdminContent';
 import { AdminAIConfig } from '@/pages/admin/AdminAIConfig';
+import { AdminMedia } from '@/pages/admin/AdminMedia';
+import { AdminStorage } from '@/pages/admin/AdminStorage';
+import { AdminLogs } from '@/pages/admin/AdminLogs';
+import { AdminSettings } from '@/pages/admin/AdminSettings';
 
 const router = createBrowserRouter([
   {
@@ -48,6 +52,10 @@ const router = createBrowserRouter([
         { path: 'users', element: <AdminUsers /> },
         { path: 'content', element: <AdminContent /> },
         { path: 'config', element: <AdminAIConfig /> },
+        { path: 'media', element: <AdminMedia /> },
+        { path: 'storage', element: <AdminStorage /> },
+        { path: 'logs', element: <AdminLogs /> },
+        { path: 'settings', element: <AdminSettings /> },
       ],
     },
   ]);

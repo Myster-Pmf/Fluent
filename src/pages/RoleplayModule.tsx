@@ -26,7 +26,7 @@ export function RoleplayModule() {
 
   // Audio viz
   const analyserRef = useRef<AnalyserNode | null>(null);
-  const dataArrayRef = useRef<Uint8Array | null>(null);
+  const dataArrayRef = useRef<Uint8Array<ArrayBuffer> | null>(null);
 
   // Auto-scroll messages
   const endRef = useRef<HTMLDivElement>(null);

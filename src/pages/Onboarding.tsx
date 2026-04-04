@@ -12,16 +12,21 @@ export function Onboarding() {
   const { setMode, markOnboarded } = useAppStore();
   
   const [step, setStep] = useState(1);
+  const [displayName, setDisplayName] = useState('');
   const [selectedMode, setSelectedMode] = useState<'local' | 'cloud' | null>(null);
 
   const handleNext = async () => {
     if (step === 1) {
       setStep(2);
-    } else if (step === 2 && selectedMode) {
+    } else if (step === 2 && displayName.trim().length > 0) {
+      localStorage.setItem('fluent_name', displayName.trim());
+      setStep(3);
+    } else if (step === 3 && selectedMode) {
       setMode(selectedMode);
       
       if (selectedMode === 'local') {
-        // Init local db placeholder if needed
+        const name = localStorage.getItem('fluent_name') || 'Local User';
+        useAppStore.getState().setUser({ id: 'local', displayName: name, role: 'user', createdAt: new Date() });
       }
 
       markOnboarded();
@@ -98,9 +103,42 @@ export function Onboarding() {
                   </Button>
                 </div>
               </motion.div>
-            ) : (
+            ) : step === 2 ? (
               <motion.div
                 key="step2"
+                initial={{ opacity: 0, x: -20 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0, x: 20 }}
+                className="p-8 sm:p-10"
+              >
+                <div className="mb-6">
+                  <h2 className="font-display text-2xl font-semibold">What should we call you?</h2>
+                  <p className="mt-2 text-text-muted">This display name will be used on the leaderboard.</p>
+                </div>
+
+                <div className="space-y-4 py-4">
+                   <input 
+                      type="text" 
+                      placeholder="Your name or nickname"
+                      value={displayName}
+                      onChange={(e) => setDisplayName(e.target.value)}
+                      className="w-full rounded-xl border border-bg-tertiary bg-bg-secondary px-4 py-3 text-text-primary focus:border-accent focus:ring-1 focus:ring-accent outline-none transition-all"
+                      onKeyDown={(e) => e.key === 'Enter' && displayName.trim() && handleNext()}
+                   />
+                </div>
+
+                <div className="mt-10 flex justify-between">
+                  <Button variant="ghost" onClick={() => setStep(1)}>
+                    Back
+                  </Button>
+                  <Button size="lg" onClick={handleNext} disabled={!displayName.trim()}>
+                    Continue <ArrowRight size={18} className="ml-2" />
+                  </Button>
+                </div>
+              </motion.div>
+            ) : (
+              <motion.div
+                key="step3"
                 initial={{ opacity: 0, x: -20 }}
                 animate={{ opacity: 1, x: 0 }}
                 exit={{ opacity: 0, x: 20 }}
@@ -162,7 +200,7 @@ export function Onboarding() {
                 </div>
 
                 <div className="mt-10 flex justify-between">
-                  <Button variant="ghost" onClick={() => setStep(1)}>
+                  <Button variant="ghost" onClick={() => setStep(2)}>
                     Back
                   </Button>
                   <Button size="lg" onClick={handleNext} disabled={!selectedMode}>

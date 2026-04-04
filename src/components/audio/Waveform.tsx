@@ -3,7 +3,7 @@ import { getWaveformData } from '@/lib/audio';
 
 interface WaveformProps {
   analyser: AnalyserNode | null;
-  dataArray: Uint8Array | null;
+  dataArray: Uint8Array<ArrayBuffer> | null;
   isRecording: boolean;
   width?: number | string;
   height?: number;
@@ -37,7 +37,7 @@ export function Waveform({ analyser, dataArray, isRecording, width = '100%', hei
 
       if (analyser && dataArray && isRecording) {
         // Draw live data
-        const bars = getWaveformData(analyser, dataArray);
+        const bars = getWaveformData(analyser, dataArray as Uint8Array<ArrayBuffer>);
         
         bars.forEach((ampl, i) => {
           // Add a min height so quiet audio still shows bars

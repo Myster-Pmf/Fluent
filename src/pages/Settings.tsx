@@ -182,6 +182,33 @@ export function Settings() {
             </Card>
           </section>
         )}
+
+        {/* Danger Zone */}
+        <section>
+          <h2 className="font-display text-xl font-semibold mb-4 text-danger">Danger Zone</h2>
+          <Card className="p-5 border-danger/30">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="font-semibold text-text-primary">Sign Out / Reset App</p>
+                <p className="text-sm text-text-muted">Clears all your local settings, API keys, and session data.</p>
+              </div>
+              <Button 
+                variant="secondary" 
+                className="border-danger text-danger hover:bg-danger hover:text-white"
+                onClick={() => {
+                  if (confirm('Are you sure you want to completely sign out and reset the application? Every unsaved progress or locally stored API key will be deleted instantly.')) {
+                    localStorage.clear();
+                    // If you also use IndexedDB via 'idb', you might want to call indexedDB.deleteDatabase('fluent')
+                    indexedDB.deleteDatabase('fluent');
+                    window.location.href = '/';
+                  }
+                }}
+              >
+                Reset App Data
+              </Button>
+            </div>
+          </Card>
+        </section>
       </div>
     </div>
   );
