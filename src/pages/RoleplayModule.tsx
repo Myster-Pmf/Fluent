@@ -1,16 +1,20 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Zap, Mic, Square, Check, RefreshCw } from 'lucide-react';
+import {
+  Zap, Mic, Square, Check, RefreshCw, PhoneOff, Phone,
+  User, Bot, Clock, Target, Lightbulb, ChevronRight, Volume2,
+  MessageSquare, Trophy, Star,
+} from 'lucide-react';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import { ROLEPLAY_SCENARIO_PACKS } from '@/constants';
 import { GeminiLiveSession } from '@/lib/ai/geminiLive';
 import { useSessionFlow } from '@/hooks/useSession';
-import { Waveform } from '@/components/audio/Waveform';
 import type { RoleplayScenario, RoleplayMessage, RoleplayFeedback } from '@/types';
 import { generateRoleplayFeedback } from '@/lib/ai/textTasks';
 import { toast } from 'sonner';
+import { cn } from '@/lib/utils';
 
 export function RoleplayModule() {
   const navigate = useNavigate();
@@ -63,8 +67,8 @@ export function RoleplayModule() {
     try {
       await geminiSession.connect();
       setSession(geminiSession);
-    } catch (e) {
-      toast.error('Failed to start Gemini Live. Check API keys.');
+    } catch (e: any) {
+      toast.error(`Failed to start Gemini Live: ${e.message || 'Unknown error'}`);
       setStatus('idle');
       setActiveScenario(null);
     }

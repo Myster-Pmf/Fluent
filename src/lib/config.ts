@@ -33,11 +33,11 @@ export function getAIConfig(): AIConfig {
 
   if (mode === 'local') {
     return {
-      baseURL: localStorage.getItem('ai_base_url') || 'https://openrouter.ai/api/v1',
-      apiKey: localStorage.getItem('ai_api_key') || '',
-      model: localStorage.getItem('ai_model') || 'anthropic/claude-3-5-sonnet',
-      geminiApiKey: localStorage.getItem('gemini_api_key') || '',
-      geminiLiveModel: localStorage.getItem('gemini_live_model') || 'models/gemini-2.0-flash-live-001',
+      baseURL: localStorage.getItem('fluent_ai_base_url') || 'https://openrouter.ai/api/v1',
+      apiKey: localStorage.getItem('fluent_ai_api_key') || '',
+      model: localStorage.getItem('fluent_ai_model') || 'anthropic/claude-3-5-sonnet',
+      geminiApiKey: localStorage.getItem('fluent_gemini_api_key') || '',
+      geminiLiveModel: localStorage.getItem('fluent_gemini_live_model') || 'models/gemini-2.0-flash-live-001',
     };
   } else {
     // Production: config injected from server on app load

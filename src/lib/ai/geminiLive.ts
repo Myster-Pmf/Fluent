@@ -74,6 +74,8 @@ export class GeminiLiveSession {
             },
           },
         },
+        // Enable input (user speech) transcription so we get user text back
+        inputAudioTranscription: {},
         systemInstruction: {
           parts: [{ text: systemPrompt }],
           role: 'user',
@@ -171,43 +173,79 @@ export class GeminiLiveSession {
 
       if (this.session && !onChunk) {
         // Direct Gemini session
-        this.session.sendRealtimeInput({ audio: { data: this.arrayBufferToBase64(pcm16Buffer), mimeType: 'audio/pcm;rate=16000' } });
+        this.session.sendRealtimeInput([{ mimeType: 'audio/pcm;rate=16000', data: this.arrayBufferToBase64(pcm16Buffer) }]);
       } else if (onChunk) {
         onChunk(pcm16Buffer);
       }
     };
   }
 
+  // Accumulate streamed text from model turn
+  private aiTextBuffer = '';
+
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   private handleMessage(msg: any): void {
     if (!msg) return;
 
-    // Handle audio response
-    if (msg.data?.realtimeOutput?.audio?.data) {
-      const audioBytes = Uint8Array.from(atob(msg.data.realtimeOutput.audio.data), c => c.charCodeAt(0));
-      const samples = new Float32Array(audioBytes.length / 2);
-      const view = new DataView(audioBytes.buffer);
-      for (let i = 0; i < samples.length; i++) {
-        samples[i] = view.getInt16(i * 2, true) / 32768;
+    // Model is actively speaking/generating
+    if (msg.serverContent?.modelTurn?.parts) {
+      const parts = msg.serverContent.modelTurn.parts;
+
+      for (const part of parts) {
+        // Handle audio response (PCM16 @ 24kHz, base64 encoded)
+        if (part.inlineData && part.inlineData.data) {
+          const audioBytes = Uint8Array.from(atob(part.inlineData.data), c => c.charCodeAt(0));
+          const samples = new Float32Array(audioBytes.length / 2);
+          const view = new DataView(audioBytes.buffer);
+          for (let i = 0; i < samples.length; i++) {
+            samples[i] = view.getInt16(i * 2, true) / 32768;
+          }
+          this.playAudio(samples);
+          this.callbacks.onAudioData(samples);
+          this.callbacks.onStatusChange('speaking');
+        }
+
+        // Accumulate streamed text chunks
+        if (part.text) {
+          this.aiTextBuffer += part.text;
+          // Fire live transcript update with accumulated text
+          this.callbacks.onTranscript(this.aiTextBuffer, 'ai');
+        }
       }
-      this.playAudio(samples);
-      this.callbacks.onAudioData(samples);
-      this.callbacks.onStatusChange('speaking');
     }
 
-    // Handle text transcript
-    if (msg.data?.realtimeOutput?.text) {
-      const text = msg.data.realtimeOutput.text;
-      this.addMessage(text, 'ai');
-      this.callbacks.onTranscript(text, 'ai');
+    // Turn is complete — commit the accumulated AI text as a message
+    if (msg.serverContent?.turnComplete) {
+      if (this.aiTextBuffer.trim()) {
+        const finalText = this.aiTextBuffer.trim();
+        this.aiTextBuffer = '';
+        // Store the completed message
+        const message = {
+          id: generateId(),
+          role: 'ai' as const,
+          text: finalText,
+          timestamp: new Date(),
+        };
+        this.messages.push(message);
+      } else {
+        this.aiTextBuffer = '';
+      }
       this.callbacks.onStatusChange('listening');
     }
 
-    // Handle user transcript
-    if (msg.data?.realtimeInput?.text) {
-      const text = msg.data.realtimeInput.text;
-      this.addMessage(text, 'user');
-      this.callbacks.onTranscript(text, 'user');
+    // Input transcription (user's speech recognized by Gemini)
+    if (msg.serverContent?.inputTranscription?.text) {
+      const userText = msg.serverContent.inputTranscription.text;
+      if (userText.trim()) {
+        const message = {
+          id: generateId(),
+          role: 'user' as const,
+          text: userText.trim(),
+          timestamp: new Date(),
+        };
+        this.messages.push(message);
+        this.callbacks.onTranscript(userText.trim(), 'user');
+      }
     }
   }
 
@@ -234,7 +272,7 @@ export class GeminiLiveSession {
       timestamp: new Date(),
     };
     this.messages.push(message);
-    this.callbacks.onTranscript(text, role);
+    // Note: caller is responsible for firing onTranscript to avoid duplication
   }
 
   private float32ToPCM16(float32Array: Float32Array): Int16Array {
