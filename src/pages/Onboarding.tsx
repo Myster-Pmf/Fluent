@@ -24,10 +24,15 @@ export function Onboarding() {
     } else if (step === 3 && selectedMode) {
       setMode(selectedMode);
       
-      if (selectedMode === 'local') {
-        const name = localStorage.getItem('fluent_name') || 'Local User';
-        useAppStore.getState().setUser({ id: 'local', displayName: name, role: 'user', createdAt: new Date() });
-      }
+      // Always set user with the display name they entered
+      const name = displayName.trim() || localStorage.getItem('fluent_name') || 'User';
+      localStorage.setItem('fluent_name', name);
+      useAppStore.getState().setUser({ 
+        id: selectedMode === 'cloud' ? 'cloud-pending' : 'local', 
+        displayName: name, 
+        role: 'user', 
+        createdAt: new Date() 
+      });
 
       markOnboarded();
       navigate('/');

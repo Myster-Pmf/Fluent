@@ -27,6 +27,18 @@ export function PassageModule() {
 
   const { isRecording, blob: recordingBlob, durationSeconds, start: startRec, stop: stopRec, reset: resetRec } = useRecorder();
 
+  const [recordingUrl, setRecordingUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!recordingBlob) {
+      setRecordingUrl(null);
+      return;
+    }
+    const url = URL.createObjectURL(recordingBlob);
+    setRecordingUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [recordingBlob]);
+
   useEffect(() => {
     dataService.getPassages().then(setPassages);
   }, []);
@@ -112,7 +124,6 @@ export function PassageModule() {
   };
 
   if (activePassage) {
-    const recordingUrl = recordingBlob ? URL.createObjectURL(recordingBlob) : null;
 
     return (
       <div className="mx-auto max-w-3xl p-6 lg:p-10">
@@ -142,7 +153,7 @@ export function PassageModule() {
                 ) : (
                   <div className="w-full">
                     <p className="text-sm text-text-muted mb-2 font-semibold">Native Speaker Pronunciation</p>
-                    <AudioPlayer url={ttsAudioUrl} title="AI Voice (Puck)" />
+                    <AudioPlayer url={ttsAudioUrl} format="wav" title="AI Voice (Puck)" />
                   </div>
                 )}
               </div>

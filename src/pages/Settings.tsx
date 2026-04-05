@@ -7,25 +7,37 @@ import { dataService } from '@/lib/dataService';
 import type { AppSettings } from '@/types';
 import { toast } from 'sonner';
 import { getAIConfig } from '@/lib/config';
+import { LogOut, User, Palette } from 'lucide-react';
 
 export function Settings() {
-  const { mode } = useAppStore();
+  const { mode, user, setUser } = useAppStore();
   const [settings, setSettings] = useState<AppSettings | null>(null);
   const [aiConfig, setAiConfig] = useState({ apiKey: '', baseURL: '', model: '', geminiApiKey: '', geminiLiveModel: '' });
+  const [displayName, setDisplayName] = useState(user?.displayName || '');
 
   useEffect(() => {
     dataService.getSettings().then(setSettings);
-    // Load local storage AI configs (only relevant if local mode)
     if (mode === 'local') {
       setAiConfig(getAIConfig());
     }
   }, [mode]);
+
+  useEffect(() => {
+    setDisplayName(user?.displayName || '');
+  }, [user]);
 
   const handleSaveApp = async () => {
     if (settings) {
       await dataService.saveSettings(settings);
       toast.success('App settings saved');
     }
+  };
+
+  const handleSaveProfile = () => {
+    if (!displayName.trim()) return;
+    localStorage.setItem('fluent_name', displayName.trim());
+    setUser({ ...(user!), displayName: displayName.trim() });
+    toast.success('Display name updated');
   };
 
   const handleSaveAI = () => {
@@ -37,6 +49,14 @@ export function Settings() {
     toast.success('AI configuration saved');
   };
 
+  const handleSignOut = () => {
+    if (confirm('Are you sure you want to sign out and reset the app? All local data will be cleared.')) {
+      localStorage.clear();
+      indexedDB.deleteDatabase('fluent');
+      window.location.href = '/';
+    }
+  };
+
   if (!settings) return null;
 
   return (
@@ -45,13 +65,52 @@ export function Settings() {
         <h1 className="font-display text-3xl font-bold tracking-tight text-text-primary">
           Settings
         </h1>
-        <p className="mt-2 text-text-muted">Manage your preferences and API keys.</p>
+        <p className="mt-2 text-text-muted">Manage your preferences and account.</p>
       </header>
 
       <div className="space-y-8">
-        {/* App Settings */}
+
+        {/* Profile Section */}
         <section>
-          <h2 className="font-display text-xl font-semibold mb-4 text-text-primary">App Preferences</h2>
+          <h2 className="font-display text-xl font-semibold mb-4 text-text-primary flex items-center gap-2">
+            <User size={20} className="text-accent" /> Profile
+          </h2>
+          <Card className="p-5 space-y-4">
+            <div>
+              <label className="block text-sm font-medium text-text-secondary mb-1">Display Name</label>
+              <div className="flex gap-3">
+                <input
+                  type="text"
+                  value={displayName}
+                  onChange={e => setDisplayName(e.target.value)}
+                  placeholder="Your name or nickname"
+                  className="flex-1 rounded-xl border border-bg-tertiary bg-bg-primary px-4 py-2.5 text-text-primary outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-all"
+                />
+                <Button onClick={handleSaveProfile} disabled={!displayName.trim() || displayName === user?.displayName}>
+                  Save
+                </Button>
+              </div>
+              <p className="text-xs text-text-muted mt-1.5">This name appears in the sidebar and leaderboard.</p>
+            </div>
+            <div className="pt-2 border-t border-bg-tertiary">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-sm font-medium text-text-secondary">App Mode</p>
+                  <p className="text-xs text-text-muted mt-0.5">{mode === 'local' ? 'Data stored in your browser (IndexedDB)' : 'Data synced via cloud backend'}</p>
+                </div>
+                <span className={`text-xs font-semibold px-3 py-1 rounded-full ${mode === 'local' ? 'bg-bg-tertiary text-text-muted' : 'bg-accent/10 text-accent'}`}>
+                  {mode === 'local' ? 'Local' : 'Cloud'}
+                </span>
+              </div>
+            </div>
+          </Card>
+        </section>
+
+        {/* App Preferences */}
+        <section>
+          <h2 className="font-display text-xl font-semibold mb-4 text-text-primary flex items-center gap-2">
+            <Palette size={20} className="text-accent" /> App Preferences
+          </h2>
           <Card className="divide-y divide-bg-tertiary">
             <div className="flex items-center justify-between p-5">
               <div>
@@ -185,26 +244,21 @@ export function Settings() {
 
         {/* Danger Zone */}
         <section>
-          <h2 className="font-display text-xl font-semibold mb-4 text-danger">Danger Zone</h2>
-          <Card className="p-5 border-danger/30">
+          <h2 className="font-display text-xl font-semibold mb-4 text-danger flex items-center gap-2">
+            <LogOut size={20} /> Account
+          </h2>
+          <Card className="p-5 border-danger/20">
             <div className="flex items-center justify-between">
               <div>
                 <p className="font-semibold text-text-primary">Sign Out / Reset App</p>
-                <p className="text-sm text-text-muted">Clears all your local settings, API keys, and session data.</p>
+                <p className="text-sm text-text-muted mt-0.5">Clears all local settings, API keys, and session data. You will be taken back to onboarding.</p>
               </div>
               <Button 
                 variant="secondary" 
-                className="border-danger text-danger hover:bg-danger hover:text-white"
-                onClick={() => {
-                  if (confirm('Are you sure you want to completely sign out and reset the application? Every unsaved progress or locally stored API key will be deleted instantly.')) {
-                    localStorage.clear();
-                    // If you also use IndexedDB via 'idb', you might want to call indexedDB.deleteDatabase('fluent')
-                    indexedDB.deleteDatabase('fluent');
-                    window.location.href = '/';
-                  }
-                }}
+                className="border-danger text-danger hover:bg-danger hover:text-white ml-4 shrink-0"
+                onClick={handleSignOut}
               >
-                Reset App Data
+                Sign Out
               </Button>
             </div>
           </Card>

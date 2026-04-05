@@ -66,8 +66,8 @@ export function ActivityHeatmap({ data, days = 364 }: ActivityHeatmapProps) {
           {weeks.map((week, wIndex) => {
             // Month label conditionally
             const firstDayOfMonth = week.find(d => d.date.getDate() === 1);
-            const showMonth = firstDayOfMonth || (wIndex === 0 && week[0].date.getDate() <= 7);
-            const monthName = showMonth ? format(showMonth ? firstDayOfMonth!.date : week[0].date, 'MMM') : '';
+            const showMonth = firstDayOfMonth || (wIndex === 0 && week[0]?.date.getDate() <= 7);
+            const monthName = showMonth ? format(firstDayOfMonth?.date ?? week[0].date, 'MMM') : '';
 
             return (
               <div key={wIndex} className="flex flex-col gap-1">

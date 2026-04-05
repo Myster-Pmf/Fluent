@@ -5,8 +5,13 @@ import { useAppStore } from '@/store/useAppStore';
 export function AdminLayout() {
   const { user, mode } = useAppStore();
 
-  if (mode === 'cloud' && user?.role !== 'admin') {
-    return <Navigate to="/home" />;
+  // Allow admin access in local mode (dev) OR if user has admin role in cloud mode
+  // Also allow if VITE_ADMIN_BYPASS is set (for dev/testing)
+  const adminBypass = import.meta.env.VITE_ADMIN_BYPASS === 'true';
+  const hasAccess = adminBypass || mode === 'local' || user?.role === 'admin';
+  
+  if (!hasAccess) {
+    return <Navigate to="/" />;
   }
 
   return (

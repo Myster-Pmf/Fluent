@@ -274,7 +274,13 @@ export async function deletePodcastMeta(id: string): Promise<void> {
 export async function getPodcastChunks(podcastId: string): Promise<PodcastChunk[]> {
   const db = await getLocalDB();
   const all = await db.getAllFromIndex('podcast_chunks', 'by_podcast', podcastId);
-  return all.sort((a, b) => a.chunkIndex - b.chunkIndex);
+  return all
+    .sort((a, b) => a.chunkIndex - b.chunkIndex)
+    .map(chunk => ({
+      ...chunk,
+      // Re-stamp MIME type — IDB can strip it on retrieval in some browsers
+      blob: chunk.blob ? new Blob([chunk.blob], { type: 'audio/wav' }) : undefined,
+    }));
 }
 
 export async function savePodcastChunk(chunk: PodcastChunk): Promise<void> {

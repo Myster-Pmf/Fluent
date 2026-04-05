@@ -1,4 +1,4 @@
-import { NavLink } from 'react-router-dom';
+import { NavLink, Link } from 'react-router-dom';
 import { 
   Home, 
   Target, 
@@ -10,7 +10,8 @@ import {
   Trophy, 
   Settings,
   Moon,
-  Sun
+  Sun,
+  Shield
 } from 'lucide-react';
 import { useTheme } from '@/hooks/useTheme';
 import { useAppStore } from '@/store/useAppStore';
@@ -107,6 +108,17 @@ export function Sidebar() {
         >
           {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
         </button>
+        
+        {(mode === 'local' || user?.role === 'admin') && (
+          <Link 
+            to="/admin"
+            className="flex h-9 w-9 items-center justify-center rounded-full bg-danger/10 text-danger hover:bg-danger/20 transition-colors"
+            title="Admin Panel"
+            aria-label="Admin Panel"
+          >
+            <Shield size={16} />
+          </Link>
+        )}
         
         <Badge variant={mode === 'local' ? 'muted' : 'accent'}>
           {mode === 'local' ? 'Local Mode' : 'Cloud Mode'}

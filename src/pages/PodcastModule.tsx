@@ -27,6 +27,9 @@ export function PodcastModule() {
   const { processPodcast, isProcessing, progress } = useAudioChunker();
   const { isRecording, blob: recordingBlob, start: startRec, stop: stopRec, reset: resetRec } = useRecorder();
 
+  const [audioUrl, setAudioUrl] = useState<string | null>(null);
+  const [recordingUrl, setRecordingUrl] = useState<string | null>(null);
+
   useEffect(() => {
     loadPodcasts();
   }, []);
@@ -35,6 +38,31 @@ export function PodcastModule() {
     const list = await dataService.getPodcastList();
     setPodcasts(list);
   };
+
+  // Create stable blob URL for the current chunk — revoked on chunk change or unmount
+  useEffect(() => {
+    const chunk = chunks[currentChunkIndex];
+    if (!chunk?.blob) {
+      setAudioUrl(null);
+      return;
+    }
+    // Re-wrap with explicit MIME type to guard against IDB stripping it
+    const typed = new Blob([chunk.blob], { type: 'audio/wav' });
+    const url = URL.createObjectURL(typed);
+    setAudioUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [chunks, currentChunkIndex]);
+
+  // Create stable blob URL for the recording
+  useEffect(() => {
+    if (!recordingBlob) {
+      setRecordingUrl(null);
+      return;
+    }
+    const url = URL.createObjectURL(recordingBlob);
+    setRecordingUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [recordingBlob]);
 
   const handleSelectPodcast = async (podcast: PodcastMeta) => {
     setSelectedPodcast(podcast);
@@ -79,10 +107,7 @@ export function PodcastModule() {
   };
 
   if (selectedPodcast && chunks.length > 0) {
-    const activeChunk = chunks[currentChunkIndex];
-    if (!activeChunk.blob) return null; // Wait for chunks to have blob
-    const audioUrl = URL.createObjectURL(activeChunk.blob);
-    const recordingUrl = recordingBlob ? URL.createObjectURL(recordingBlob) : null;
+    if (!audioUrl) return null; // Wait for blob URL to be ready
 
     return (
       <div className="mx-auto max-w-3xl p-6 lg:p-10">
@@ -107,7 +132,7 @@ export function PodcastModule() {
         <div className="space-y-8">
           <section>
             <h2 className="text-sm uppercase tracking-wider font-semibold text-text-muted mb-4">1. Listen</h2>
-            <AudioPlayer url={audioUrl} title={`Segment ${currentChunkIndex + 1}`} />
+            <AudioPlayer url={audioUrl} format="wav" title={`Segment ${currentChunkIndex + 1}`} />
           </section>
 
           <section>
