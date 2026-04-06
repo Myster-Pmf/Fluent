@@ -3,16 +3,19 @@ import { useNavigate } from 'react-router-dom';
 import {
   Zap, Mic, PhoneOff, Check, RefreshCw,
   User, Bot, Clock, Target, Lightbulb, ChevronRight, Volume2,
-  MessageSquare, Trophy, Star,
+  MessageSquare, Trophy, Star, Sparkles,
 } from 'lucide-react';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
+import { Toggle } from '@/components/ui/Toggle';
 import { ROLEPLAY_SCENARIO_PACKS } from '@/constants';
 import { GeminiLiveSession } from '@/lib/ai/geminiLive';
 import { useSessionFlow } from '@/hooks/useSession';
+import { useSessionStore } from '@/store/useSessionStore';
 import type { RoleplayScenario, RoleplayMessage, RoleplayFeedback } from '@/types';
-import { generateRoleplayFeedback } from '@/lib/ai/textTasks';
+import { generateRoleplayFeedback, generateResponseHint } from '@/lib/ai/textTasks';
+import { getAIConfig } from '@/lib/config';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 
@@ -98,6 +101,7 @@ const difficultyVariant: Record<string, 'success' | 'warning' | 'danger'> = {
 export function RoleplayModule() {
   const navigate = useNavigate();
   const { handleModuleComplete } = useSessionFlow();
+  const { session: dailySession } = useSessionStore();
 
   const [activeScenario, setActiveScenario] = useState<RoleplayScenario | null>(null);
   const [callState, setCallState] = useState<'idle' | 'lobby' | 'active'>('idle');
@@ -108,6 +112,13 @@ export function RoleplayModule() {
   const [feedback, setFeedback] = useState<RoleplayFeedback | null>(null);
   const [isGeneratingFeedback, setIsGeneratingFeedback] = useState(false);
   const [selectedPack, setSelectedPack] = useState<string | null>(null);
+
+  // Hint system
+  const hintConfig = getAIConfig();
+  const [hintEnabled, setHintEnabled] = useState(hintConfig.hintEnabled);
+  const [currentHint, setCurrentHint] = useState<string | null>(null);
+  const [isFetchingHint, setIsFetchingHint] = useState(false);
+  const hintAbortRef = useRef<AbortController | null>(null);
 
   const endRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -136,6 +147,9 @@ export function RoleplayModule() {
         if (role === 'ai') {
           setLiveAiText(text);
         } else {
+          // User spoke — clear the hint
+          setCurrentHint(null);
+          setIsFetchingHint(false);
           setMessages(prev => {
             const last = prev[prev.length - 1];
             if (last?.role === 'user') {
@@ -170,15 +184,27 @@ export function RoleplayModule() {
   useEffect(() => {
     if (prevStatus.current === 'speaking' && status === 'listening') {
       if (liveAiText.trim()) {
-        setMessages(prev => [
-          ...prev,
-          { id: Date.now().toString(), role: 'ai', text: liveAiText.trim(), timestamp: new Date() },
-        ]);
+        const committedMessages = [
+          ...messages,
+          { id: Date.now().toString(), role: 'ai' as const, text: liveAiText.trim(), timestamp: new Date() },
+        ];
+        setMessages(committedMessages);
         setLiveAiText('');
+
+        // Fetch response hint after AI finishes speaking
+        if (hintEnabled && activeScenario) {
+          setCurrentHint(null);
+          setIsFetchingHint(true);
+          hintAbortRef.current?.abort();
+          generateResponseHint(committedMessages, activeScenario)
+            .then(hint => { if (hint) setCurrentHint(hint); })
+            .catch(() => { /* silent fail */ })
+            .finally(() => setIsFetchingHint(false));
+        }
       }
     }
     prevStatus.current = status;
-  }, [status, liveAiText]);
+  }, [status, liveAiText, hintEnabled, activeScenario]);
 
   const endSession = useCallback(async () => {
     if (!session) return;
@@ -205,12 +231,19 @@ export function RoleplayModule() {
   }, [session, messages, liveAiText, activeScenario]);
 
   const finishModule = async () => {
-    if (!feedback) return;
+    if (!feedback || !activeScenario) return;
     const totalXp = feedback.xpEarned + feedback.bonusXp;
     const msg = feedback.bonusXp > 0
       ? `Roleplay complete! +${feedback.xpEarned} XP + ${feedback.bonusXp} bonus XP! 🎉`
       : `Roleplay complete! +${totalXp} XP`;
     toast.success(msg);
+
+    // Save best score per scenario to localStorage
+    const prevBest = parseInt(localStorage.getItem(`roleplay_best_${activeScenario.id}`) || '0');
+    if (feedback.overallScore > prevBest) {
+      localStorage.setItem(`roleplay_best_${activeScenario.id}`, String(feedback.overallScore));
+    }
+
     await handleModuleComplete('roleplay', totalXp, feedback.durationSeconds);
     navigate('/session');
   };
@@ -487,6 +520,18 @@ export function RoleplayModule() {
               <p className="text-xs text-text-muted">Click to start the live conversation</p>
             </div>
 
+            {/* Hint toggle */}
+            {hintConfig.hintEnabled && (
+              <div className="flex items-center gap-3 px-5 py-3 rounded-xl bg-bg-secondary border border-bg-tertiary">
+                <Sparkles size={16} className="text-accent shrink-0" />
+                <div className="flex-1">
+                  <p className="text-sm font-medium">Response Hints</p>
+                  <p className="text-xs text-text-muted">Show suggested replies after AI speaks</p>
+                </div>
+                <Toggle checked={hintEnabled} onChange={setHintEnabled} />
+              </div>
+            )}
+
             {/* Checklist */}
             <div className="flex gap-6 text-xs text-text-muted">
               <span className="flex items-center gap-1.5"><Check size={12} className="text-success" /> Microphone</span>
@@ -673,6 +718,29 @@ export function RoleplayModule() {
                 </div>
               )}
 
+              {/* Response hint bubble */}
+              {hintEnabled && (isFetchingHint || currentHint) && (
+                <div className="flex gap-3 flex-row-reverse animate-fade-in-up">
+                  <div className="w-8 h-8 rounded-full bg-accent/20 flex items-center justify-center shrink-0 mt-0.5">
+                    <Sparkles size={14} className="text-accent" />
+                  </div>
+                  <div className="max-w-[75%] rounded-2xl rounded-tr-sm px-4 py-3 text-sm leading-relaxed border-2 border-dashed border-accent/40 bg-accent/5 text-text-secondary">
+                    <span className="text-[10px] font-semibold uppercase tracking-widest block mb-1 text-accent/70 flex items-center gap-1">
+                      <Sparkles size={8} /> Suggested Response
+                    </span>
+                    {isFetchingHint ? (
+                      <span className="flex gap-1 items-center text-text-muted">
+                        <span className="w-1.5 h-1.5 rounded-full bg-accent/40 animate-bounce" style={{ animationDelay: '0ms' }} />
+                        <span className="w-1.5 h-1.5 rounded-full bg-accent/40 animate-bounce" style={{ animationDelay: '150ms' }} />
+                        <span className="w-1.5 h-1.5 rounded-full bg-accent/40 animate-bounce" style={{ animationDelay: '300ms' }} />
+                      </span>
+                    ) : (
+                      <span className="italic opacity-80">{currentHint}</span>
+                    )}
+                  </div>
+                </div>
+              )}
+
               <div ref={endRef} />
             </div>
 
@@ -780,57 +848,88 @@ export function RoleplayModule() {
       <div className="space-y-10">
         {visiblePacks
           .filter(p => selectedPack === null || p.id === selectedPack)
-          .map(pack => (
-            <div key={pack.id}>
-              <div className="flex items-center gap-3 mb-5">
-                <span className="text-2xl">{pack.icon}</span>
-                <div>
-                  <h2 className="font-display text-xl font-bold">{pack.name}</h2>
-                  <p className="text-sm text-text-muted">{pack.description}</p>
+          .map(pack => {
+            const scenarios = [...pack.scenarios].sort((a, b) => {
+              const aScore = parseInt(localStorage.getItem(`roleplay_best_${a.id}`) || '0');
+              const bScore = parseInt(localStorage.getItem(`roleplay_best_${b.id}`) || '0');
+              // Uncompleted (0) sorts first
+              return (aScore > 0 ? 1 : 0) - (bScore > 0 ? 1 : 0);
+            });
+
+            return (
+              <div key={pack.id}>
+                <div className="flex items-center gap-3 mb-5">
+                  <span className="text-2xl">{pack.icon}</span>
+                  <div>
+                    <h2 className="font-display text-xl font-bold">{pack.name}</h2>
+                    <p className="text-sm text-text-muted">{pack.description}</p>
+                  </div>
+                </div>
+                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                  {scenarios.map(scenario => {
+                    const bestScore = parseInt(localStorage.getItem(`roleplay_best_${scenario.id}`) || '0');
+                    const isDone = bestScore > 0;
+
+                    return (
+                      <button
+                        key={scenario.id}
+                        onClick={() => selectScenario(scenario)}
+                        className={cn(
+                          'group text-left rounded-2xl p-5 flex flex-col transition-all duration-200 active:scale-95',
+                          isDone
+                            ? 'bg-bg-secondary border border-success/30 hover:border-success/60 hover:shadow-md'
+                            : 'bg-bg-secondary border border-bg-tertiary/50 hover:border-accent hover:shadow-md'
+                        )}
+                      >
+                        <div className="flex justify-between items-start mb-3">
+                          <div className="flex items-center gap-2">
+                            <Badge variant={difficultyVariant[scenario.difficulty] ?? 'default'} className="capitalize">
+                              {scenario.difficulty}
+                            </Badge>
+                            {isDone && (
+                              <span className="flex items-center gap-1 text-[10px] font-bold text-success bg-success/10 px-2 py-0.5 rounded-full">
+                                <Check size={9} /> {bestScore}/10
+                              </span>
+                            )}
+                          </div>
+                          <div className={cn(
+                            'w-8 h-8 rounded-full flex items-center justify-center transition-colors',
+                            isDone ? 'bg-success/10 group-hover:bg-success' : 'bg-bg-tertiary group-hover:bg-accent'
+                          )}>
+                            {isDone
+                              ? <Check size={14} className="text-success group-hover:text-white transition-colors" />
+                              : <Mic size={14} className="text-text-muted group-hover:text-white transition-colors" />
+                            }
+                          </div>
+                        </div>
+                        <h3 className={cn(
+                          'font-display font-semibold text-base mb-1.5 transition-colors',
+                          isDone ? 'group-hover:text-success' : 'group-hover:text-accent'
+                        )}>
+                          {scenario.title}
+                        </h3>
+                        <p className="text-sm text-text-muted mb-auto line-clamp-2">{scenario.context}</p>
+                        <div className="mt-4 pt-3 border-t border-bg-tertiary flex items-center justify-between text-xs text-text-muted">
+                          <div className="flex gap-3">
+                            <span className="flex items-center gap-1"><User size={10} /> {scenario.userRole}</span>
+                            <span className="flex items-center gap-1"><Bot size={10} /> {scenario.aiRole}</span>
+                          </div>
+                          <span className="flex items-center gap-1"><Clock size={10} /> {scenario.durationMinutes}m</span>
+                        </div>
+                        <div className={cn(
+                          'mt-3 flex items-center gap-1 text-xs font-medium opacity-0 group-hover:opacity-100 transition-opacity',
+                          isDone ? 'text-success' : 'text-accent'
+                        )}>
+                          {isDone ? 'Play again' : 'Start conversation'} <ChevronRight size={12} />
+                        </div>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                {pack.scenarios.map(scenario => (
-                  <button
-                    key={scenario.id}
-                    onClick={() => selectScenario(scenario)}
-                    className="group text-left rounded-2xl bg-bg-secondary border border-bg-tertiary/50 p-5 flex flex-col hover:border-accent hover:shadow-md transition-all duration-200 active:scale-95"
-                  >
-                    <div className="flex justify-between items-start mb-3">
-                      <Badge variant={difficultyVariant[scenario.difficulty] ?? 'default'} className="capitalize">
-                        {scenario.difficulty}
-                      </Badge>
-                      <div className="w-8 h-8 rounded-full bg-bg-tertiary flex items-center justify-center group-hover:bg-accent transition-colors">
-                        <Mic size={14} className="text-text-muted group-hover:text-white transition-colors" />
-                      </div>
-                    </div>
-                    <h3 className="font-display font-semibold text-base mb-1.5 group-hover:text-accent transition-colors">
-                      {scenario.title}
-                    </h3>
-                    <p className="text-sm text-text-muted mb-auto line-clamp-2">{scenario.context}</p>
-                    <div className="mt-4 pt-3 border-t border-bg-tertiary flex items-center justify-between text-xs text-text-muted">
-                      <div className="flex gap-3">
-                        <span className="flex items-center gap-1">
-                          <User size={10} /> {scenario.userRole}
-                        </span>
-                        <span className="flex items-center gap-1">
-                          <Bot size={10} /> {scenario.aiRole}
-                        </span>
-                      </div>
-                      <span className="flex items-center gap-1">
-                        <Clock size={10} /> {scenario.durationMinutes}m
-                      </span>
-                    </div>
-                    <div className="mt-3 flex items-center gap-1 text-xs font-medium text-accent opacity-0 group-hover:opacity-100 transition-opacity">
-                      Start conversation <ChevronRight size={12} />
-                    </div>
-                  </button>
-                ))}
-              </div>
-            </div>
-          ))}
+            );
+          })}
       </div>
     </div>
   );
 }
-

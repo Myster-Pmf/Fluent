@@ -12,7 +12,12 @@ import { LogOut, User, Palette } from 'lucide-react';
 export function Settings() {
   const { mode, user, setUser } = useAppStore();
   const [settings, setSettings] = useState<AppSettings | null>(null);
-  const [aiConfig, setAiConfig] = useState({ apiKey: '', baseURL: '', model: '', geminiApiKey: '', geminiLiveModel: '' });
+  const [aiConfig, setAiConfig] = useState({
+    apiKey: '', baseURL: '', model: '',
+    geminiApiKey: '', geminiLiveModel: '',
+    hintEnabled: false, hintProviderType: 'openai' as 'openai' | 'gemini',
+    hintApiKey: '', hintBaseURL: '', hintModel: '',
+  });
   const [displayName, setDisplayName] = useState(user?.displayName || '');
 
   useEffect(() => {
@@ -46,6 +51,11 @@ export function Settings() {
     localStorage.setItem('fluent_ai_model', aiConfig.model);
     localStorage.setItem('fluent_gemini_api_key', aiConfig.geminiApiKey);
     localStorage.setItem('fluent_gemini_live_model', aiConfig.geminiLiveModel);
+    localStorage.setItem('fluent_hint_enabled', String(aiConfig.hintEnabled));
+    localStorage.setItem('fluent_hint_provider_type', aiConfig.hintProviderType);
+    localStorage.setItem('fluent_hint_api_key', aiConfig.hintApiKey);
+    localStorage.setItem('fluent_hint_base_url', aiConfig.hintBaseURL);
+    localStorage.setItem('fluent_hint_model', aiConfig.hintModel);
     toast.success('AI configuration saved');
   };
 
@@ -233,6 +243,70 @@ export function Settings() {
                     />
                   </div>
                 </div>
+              </div>
+
+              <div className="pt-4 border-t border-bg-tertiary">
+                <div className="flex items-center justify-between mb-3">
+                  <div>
+                    <h3 className="font-semibold text-text-secondary">Response Hint (Roleplay)</h3>
+                    <p className="text-xs text-text-muted mt-0.5">Shows suggested responses during roleplay calls</p>
+                  </div>
+                  <Toggle
+                    checked={aiConfig.hintEnabled}
+                    onChange={c => setAiConfig({ ...aiConfig, hintEnabled: c })}
+                  />
+                </div>
+                {aiConfig.hintEnabled && (
+                  <div className="space-y-3 mt-3">
+                    <div>
+                      <label className="block text-sm font-medium text-text-secondary mb-1">Provider</label>
+                      <select
+                        value={aiConfig.hintProviderType}
+                        onChange={e => setAiConfig({ ...aiConfig, hintProviderType: e.target.value as 'openai' | 'gemini' })}
+                        className="w-full rounded-xl border border-bg-tertiary bg-bg-primary px-4 py-3 text-text-primary outline-none focus:border-accent"
+                      >
+                        <option value="openai">OpenAI Compatible (OpenRouter, etc.)</option>
+                        <option value="gemini">Google Gemini</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-sm font-medium text-text-secondary mb-1">
+                        {aiConfig.hintProviderType === 'gemini' ? 'Gemini API Key' : 'API Key'}
+                      </label>
+                      <input
+                        type="password"
+                        value={aiConfig.hintApiKey}
+                        onChange={e => setAiConfig({ ...aiConfig, hintApiKey: e.target.value })}
+                        placeholder={aiConfig.hintProviderType === 'gemini' ? 'AIzaSy… (leave blank to reuse Gemini key above)' : 'sk-… (leave blank to reuse text provider key)'}
+                        className="w-full rounded-xl border border-bg-tertiary bg-bg-primary px-4 py-3 text-text-primary outline-none focus:border-accent"
+                      />
+                    </div>
+                    <div className="grid grid-cols-2 gap-3">
+                      {aiConfig.hintProviderType === 'openai' && (
+                        <div>
+                          <label className="block text-sm font-medium text-text-secondary mb-1">Base URL</label>
+                          <input
+                            type="text"
+                            value={aiConfig.hintBaseURL}
+                            onChange={e => setAiConfig({ ...aiConfig, hintBaseURL: e.target.value })}
+                            placeholder="https://openrouter.ai/api/v1"
+                            className="w-full rounded-xl border border-bg-tertiary bg-bg-primary px-4 py-3 text-text-primary outline-none focus:border-accent"
+                          />
+                        </div>
+                      )}
+                      <div className={aiConfig.hintProviderType === 'openai' ? '' : 'col-span-2'}>
+                        <label className="block text-sm font-medium text-text-secondary mb-1">Model</label>
+                        <input
+                          type="text"
+                          value={aiConfig.hintModel}
+                          onChange={e => setAiConfig({ ...aiConfig, hintModel: e.target.value })}
+                          placeholder={aiConfig.hintProviderType === 'gemini' ? 'gemini-2.0-flash' : 'gpt-4o-mini'}
+                          className="w-full rounded-xl border border-bg-tertiary bg-bg-primary px-4 py-3 text-text-primary outline-none focus:border-accent"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                )}
               </div>
 
               <div className="flex justify-end pt-2">

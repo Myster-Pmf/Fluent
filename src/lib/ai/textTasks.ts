@@ -1,7 +1,9 @@
+import OpenAI from 'openai';
 import { getAIClient, getModelName } from './client';
 import { PROMPTS } from './prompts';
 import type { Passage, Phrase, RoleplayFeedback, RoleplayMessage } from '@/types';
 import { generateId } from '@/lib/utils';
+import { getAIConfig } from '@/lib/config';
 
 // ─── Passage Generation ───────────────────────────────────────────────────────
 
@@ -221,6 +223,74 @@ export async function testAIConnection(): Promise<{ success: boolean; model: str
 }
 
 // ─── Phrase to Phrase objects ─────────────────────────────────────────────────
+
+// ─── Response Hint Generation ─────────────────────────────────────────────────
+
+/**
+ * Generates a suggested response for the user based on the conversation so far.
+ * Called in the background while AI is speaking during roleplay.
+ */
+export async function generateResponseHint(
+  messages: RoleplayMessage[],
+  scenario: { aiRole: string; userRole: string; context: string; goal: string },
+): Promise<string> {
+  const config = getAIConfig();
+
+  if (!config.hintEnabled || !config.hintModel) {
+    throw new Error('Hint provider not configured');
+  }
+
+  // Build a compact transcript of the last few messages
+  const recentMessages = messages.slice(-6);
+  const transcript = recentMessages
+    .map(m => `${m.role === 'ai' ? scenario.aiRole : 'You'}: ${m.text}`)
+    .join('\n');
+
+  const systemPrompt = `You are a language learning assistant helping a student practice English conversation.
+The student is playing the role of "${scenario.userRole}" speaking with "${scenario.aiRole}".
+Context: ${scenario.context}
+Goal: ${scenario.goal}
+
+Your job: given the conversation so far, suggest a natural, contextually appropriate English response the student could say.
+- Keep it conversational (1-3 sentences)
+- Use natural, idiomatic English appropriate for the scenario
+- Respond with ONLY the suggested response text — no explanation, no quotes, no prefix`;
+
+  const userPrompt = `Here's the conversation so far:\n${transcript}\n\nSuggest what the student (${scenario.userRole}) should say next:`;
+
+  let client: OpenAI;
+  let model: string;
+
+  if (config.hintProviderType === 'gemini') {
+    // Use Gemini via OpenAI-compatible endpoint
+    client = new OpenAI({
+      apiKey: config.hintApiKey || config.geminiApiKey,
+      baseURL: 'https://generativelanguage.googleapis.com/v1beta/openai/',
+      dangerouslyAllowBrowser: true,
+    });
+    model = config.hintModel || 'gemini-2.0-flash';
+  } else {
+    // OpenAI-compatible
+    client = new OpenAI({
+      apiKey: config.hintApiKey || config.apiKey,
+      baseURL: config.hintBaseURL || config.baseURL,
+      dangerouslyAllowBrowser: true,
+    });
+    model = config.hintModel || config.model;
+  }
+
+  const response = await client.chat.completions.create({
+    model,
+    messages: [
+      { role: 'system', content: systemPrompt },
+      { role: 'user', content: userPrompt },
+    ],
+    temperature: 0.7,
+    max_tokens: 150,
+  });
+
+  return response.choices[0]?.message?.content?.trim() ?? '';
+}
 
 export function toPhrasesObjects(
   raw: Array<{ phrase: string; usage: string; category: string }>

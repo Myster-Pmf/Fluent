@@ -9,6 +9,13 @@ export interface AIConfig {
   // Gemini Live (for roleplay only)
   geminiApiKey: string;
   geminiLiveModel: string;
+
+  // Response Hint provider (for roleplay hint suggestions)
+  hintEnabled: boolean;
+  hintProviderType: 'openai' | 'gemini';
+  hintApiKey: string;
+  hintBaseURL: string;
+  hintModel: string;
 }
 
 export type AppMode = 'local' | 'cloud';
@@ -38,6 +45,11 @@ export function getAIConfig(): AIConfig {
       model: localStorage.getItem('fluent_ai_model') || 'anthropic/claude-3-5-sonnet',
       geminiApiKey: localStorage.getItem('fluent_gemini_api_key') || '',
       geminiLiveModel: localStorage.getItem('fluent_gemini_live_model') || 'models/gemini-2.0-flash-live-001',
+      hintEnabled: localStorage.getItem('fluent_hint_enabled') === 'true',
+      hintProviderType: (localStorage.getItem('fluent_hint_provider_type') as 'openai' | 'gemini') || 'openai',
+      hintApiKey: localStorage.getItem('fluent_hint_api_key') || '',
+      hintBaseURL: localStorage.getItem('fluent_hint_base_url') || 'https://openrouter.ai/api/v1',
+      hintModel: localStorage.getItem('fluent_hint_model') || '',
     };
   } else {
     // Production: config injected from server on app load
@@ -49,7 +61,12 @@ export function getAIConfig(): AIConfig {
       apiKey: '',
       model: '',
       geminiApiKey: '',
-      geminiLiveModel: ''
+      geminiLiveModel: '',
+      hintEnabled: false,
+      hintProviderType: 'openai',
+      hintApiKey: '',
+      hintBaseURL: '',
+      hintModel: '',
     };
   }
 }

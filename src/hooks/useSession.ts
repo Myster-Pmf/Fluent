@@ -6,7 +6,7 @@ import { dataService } from '@/lib/dataService';
 
 export function useSessionFlow() {
   const { session, completeModule: storeCompleteModule, isSessionActive } = useSessionStore();
-  const { recordSessionComplete } = useProgressStore();
+  const { recordSessionComplete, addXp } = useProgressStore();
   
   const [order, setOrder] = useState<ModuleType[]>(['podcast', 'passage', 'phrases', 'roleplay']);
   
@@ -29,8 +29,12 @@ export function useSessionFlow() {
   const isComplete = session !== null && session.completedModules.length === order.length;
 
   const handleModuleComplete = async (module: ModuleType, xpGained: number, durationSec: number) => {
+    // Mark module complete in session store
     await storeCompleteModule(module, xpGained, durationSec);
-    
+
+    // Always add XP to progress store so it shows up everywhere
+    await addXp(xpGained);
+
     const isNowComplete = (session?.completedModules.length ?? 0) + 1 === order.length;
     if (isNowComplete) {
       const totalMinutes = Math.round(((session?.totalDurationSeconds ?? 0) + durationSec) / 60);
