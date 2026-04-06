@@ -22,23 +22,37 @@ Return JSON ONLY (no markdown):
 [{"phrase": "", "usage": "", "category": ""}]`,
 
   // ─── Roleplay Feedback ────────────────────────────────────────────────────────
-  feedbackSystem: `You are a friendly, encouraging English speaking coach. Analyze conversation transcripts and provide constructive, specific feedback that helps learners improve their spoken English.`,
+  feedbackSystem: `You are an expert English speaking coach. Analyze conversation transcripts and provide detailed, constructive feedback with specific scores to help learners improve their spoken English.`,
 
   feedbackUser: (transcript: string, scenarioContext: string) =>
-    `Analyze this English conversation transcript.
+    `Analyze this English conversation transcript from a language learner.
 
 Scenario: ${scenarioContext}
 
 Transcript:
 ${transcript}
 
-Return JSON ONLY (no markdown):
+Score the USER's performance only (not the AI) on these dimensions (1-10):
+- grammarScore: correctness of grammar, sentence structure, verb tenses
+- vocabularyScore: range and appropriateness of vocabulary, use of idiomatic expressions
+- coherenceScore: logical flow, staying on topic, natural conversation progression
+- overallScore: holistic overall performance (not just average — consider effort and context)
+
+XP Rules:
+- baseXp: 1 point per overall score point (score 7 → 7 XP, score 10 → 10 XP). Max 10.
+- bonusXp: 0–20 extra XP awarded at your discretion for standout performance. Award bonus XP if the user excelled in all areas (e.g. all scores 8+), showed exceptional vocabulary, or made outstanding effort. Be generous but fair. 0 means no bonus.
+
+Return JSON ONLY (no markdown, no explanation):
 {
-  "strengths": ["specific strength 1", "specific strength 2"],
-  "improvements": ["specific improvement 1", "specific improvement 2"],
-  "betterPhrases": [{"used": "phrase they used", "better": "more natural alternative"}],
+  "strengths": ["2-3 specific strengths with examples from transcript"],
+  "improvements": ["2-3 specific, actionable improvements"],
+  "betterPhrases": [{"used": "exact phrase user said", "better": "more natural/correct alternative"}],
+  "grammarScore": 7,
+  "vocabularyScore": 7,
+  "coherenceScore": 7,
   "overallScore": 7,
-  "encouragement": "personalized encouraging message"
+  "bonusXp": 0,
+  "encouragement": "personalized 1-2 sentence encouraging message addressing the user directly"
 }`,
 
   // ─── Roleplay System ─────────────────────────────────────────────────────────

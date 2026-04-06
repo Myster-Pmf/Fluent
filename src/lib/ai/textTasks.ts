@@ -132,6 +132,10 @@ export async function generateRoleplayFeedback(
     improvements?: string[];
     betterPhrases?: Array<{ used: string; better: string }>;
     overallScore?: number;
+    grammarScore?: number;
+    vocabularyScore?: number;
+    coherenceScore?: number;
+    bonusXp?: number;
     encouragement?: string;
   };
 
@@ -141,15 +145,29 @@ export async function generateRoleplayFeedback(
     throw new Error('Failed to parse feedback — please try again.');
   }
 
+  const overallScore = Math.min(10, Math.max(1, parsed.overallScore ?? 7));
+  const grammarScore = Math.min(10, Math.max(1, parsed.grammarScore ?? 7));
+  const vocabularyScore = Math.min(10, Math.max(1, parsed.vocabularyScore ?? 7));
+  const coherenceScore = Math.min(10, Math.max(1, parsed.coherenceScore ?? 7));
+
+  // XP: 1 XP per overall score point (max 10), bonus 0-20 decided by AI
+  const baseXp = overallScore; // score 7 → 7 XP, score 10 → 10 XP
+  const bonusXp = Math.min(20, Math.max(0, parsed.bonusXp ?? 0));
+
   return {
     strengths: parsed.strengths ?? [],
     improvements: parsed.improvements ?? [],
     betterPhrases: parsed.betterPhrases ?? [],
-    overallScore: parsed.overallScore ?? 7,
+    overallScore,
+    grammarScore,
+    vocabularyScore,
+    coherenceScore,
     encouragement: parsed.encouragement ?? 'Great job practicing today!',
     transcript: messages,
     durationSeconds,
     turnCount: userTurns.length,
+    xpEarned: baseXp,
+    bonusXp,
   };
 }
 

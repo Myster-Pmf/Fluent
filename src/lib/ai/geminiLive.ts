@@ -325,13 +325,11 @@ export class GeminiLiveSession {
       }
     }
 
-    // Output transcription (some models return this instead of part.text)
+    // Output transcription — streamed word by word, accumulate
     if (msg.serverContent?.outputTranscription?.text) {
-      const aiText = msg.serverContent.outputTranscription.text.trim();
-      if (aiText) {
-        this.aiTextBuffer = aiText;
-        this.callbacks.onTranscript(aiText, 'ai');
-      }
+      const chunk = msg.serverContent.outputTranscription.text;
+      this.aiTextBuffer += chunk;
+      this.callbacks.onTranscript(this.aiTextBuffer, 'ai');
     }
   }
 

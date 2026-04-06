@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import {
   Zap, Mic, PhoneOff, Check, RefreshCw,
   User, Bot, Clock, Target, Lightbulb, ChevronRight, Volume2,
-  MessageSquare, Trophy,
+  MessageSquare, Trophy, Star,
 } from 'lucide-react';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
@@ -206,8 +206,12 @@ export function RoleplayModule() {
 
   const finishModule = async () => {
     if (!feedback) return;
-    toast.success('Roleplay complete! +80 XP');
-    await handleModuleComplete('roleplay', 80, feedback.durationSeconds);
+    const totalXp = feedback.xpEarned + feedback.bonusXp;
+    const msg = feedback.bonusXp > 0
+      ? `Roleplay complete! +${feedback.xpEarned} XP + ${feedback.bonusXp} bonus XP! 🎉`
+      : `Roleplay complete! +${totalXp} XP`;
+    toast.success(msg);
+    await handleModuleComplete('roleplay', totalXp, feedback.durationSeconds);
     navigate('/session');
   };
 
@@ -229,26 +233,92 @@ export function RoleplayModule() {
   }
 
   if (feedback) {
+    const totalXp = feedback.xpEarned + feedback.bonusXp;
+    const scoreColor = (s: number) => s >= 8 ? 'text-success' : s >= 6 ? 'text-warning' : 'text-danger';
+    const barColor = (s: number) => s >= 8 ? 'bg-success' : s >= 6 ? 'bg-warning' : 'bg-danger';
+
+    const ScoreBar = ({ label, score, description }: { label: string; score: number; description: string }) => (
+      <div>
+        <div className="flex items-center justify-between mb-1.5">
+          <div>
+            <span className="text-sm font-semibold text-text-primary">{label}</span>
+            <span className="text-xs text-text-muted ml-2">{description}</span>
+          </div>
+          <span className={cn('text-base font-bold font-display tabular-nums', scoreColor(score))}>
+            {score}<span className="text-text-muted text-xs font-normal">/10</span>
+          </span>
+        </div>
+        <div className="h-2.5 bg-bg-tertiary rounded-full overflow-hidden">
+          <div
+            className={cn('h-full rounded-full transition-all duration-700', barColor(score))}
+            style={{ width: `${score * 10}%` }}
+          />
+        </div>
+      </div>
+    );
+
     return (
       <div className="mx-auto max-w-4xl p-6 lg:p-10 animate-fade-in-up">
         {/* Header */}
-        <div className="text-center mb-10">
+        <div className="text-center mb-8">
           <div className="mx-auto mb-4 w-20 h-20 rounded-full bg-accent/10 flex items-center justify-center">
             <Trophy size={36} className="text-accent" />
           </div>
-          <Badge variant={feedback.overallScore >= 7 ? 'success' : feedback.overallScore >= 4 ? 'warning' : 'danger'} className="mb-3 text-sm px-4 py-1">
-            Score: {feedback.overallScore}/10
-          </Badge>
-          <h1 className="font-display text-3xl font-bold tracking-tight">Session Complete</h1>
+          <h1 className="font-display text-3xl font-bold tracking-tight">Session Analysis</h1>
           <p className="mt-2 text-text-muted max-w-md mx-auto">{feedback.encouragement}</p>
         </div>
 
+        {/* XP Award Banner */}
+        <div className={cn(
+          'rounded-2xl p-5 mb-8 flex items-center justify-between',
+          feedback.bonusXp > 0
+            ? 'bg-accent/10 border border-accent/30'
+            : 'bg-bg-secondary border border-bg-tertiary'
+        )}>
+          <div className="flex items-center gap-4">
+            <div className="w-12 h-12 rounded-xl bg-accent/20 flex items-center justify-center">
+              <Star size={24} className="text-accent" />
+            </div>
+            <div>
+              <p className="font-display font-bold text-xl">
+                +{totalXp} XP Earned
+              </p>
+              <p className="text-sm text-text-muted">
+                {feedback.bonusXp > 0
+                  ? `Base ${feedback.xpEarned} XP + ${feedback.bonusXp} bonus XP for exceptional performance! 🎉`
+                  : `Based on your overall score of ${feedback.overallScore}/10`}
+              </p>
+            </div>
+          </div>
+          <div className="text-right">
+            <div className={cn('text-3xl font-display font-bold', scoreColor(feedback.overallScore))}>
+              {feedback.overallScore}<span className="text-lg text-text-muted">/10</span>
+            </div>
+            <div className="text-xs text-text-muted">Overall</div>
+          </div>
+        </div>
+
+        {/* Score Bars */}
+        <Card className="p-6 mb-6">
+          <h3 className="font-display font-semibold text-base mb-5 flex items-center gap-2">
+            <Target size={16} className="text-accent" /> Performance Breakdown
+          </h3>
+          <div className="space-y-5">
+            <ScoreBar label="Grammar" score={feedback.grammarScore} description="Accuracy, tenses, sentence structure" />
+            <ScoreBar label="Vocabulary" score={feedback.vocabularyScore} description="Word range, idioms, naturalness" />
+            <ScoreBar label="Coherence" score={feedback.coherenceScore} description="Flow, relevance, organization" />
+            <div className="pt-2 border-t border-bg-tertiary">
+              <ScoreBar label="Overall" score={feedback.overallScore} description="Holistic performance score" />
+            </div>
+          </div>
+        </Card>
+
         {/* Stats row */}
-        <div className="grid grid-cols-3 gap-4 mb-8">
+        <div className="grid grid-cols-3 gap-4 mb-6">
           {[
-            { label: 'Duration', value: `${Math.round(feedback.durationSeconds / 60)}m`, icon: Clock },
-            { label: 'Turns', value: String(feedback.turnCount), icon: MessageSquare },
-            { label: 'Score', value: `${feedback.overallScore}/10`, icon: Trophy },
+            { label: 'Duration', value: `${Math.max(1, Math.round(feedback.durationSeconds / 60))}m`, icon: Clock },
+            { label: 'Your Turns', value: String(feedback.turnCount), icon: MessageSquare },
+            { label: 'XP Earned', value: `+${totalXp}`, icon: Zap },
           ].map(({ label, value, icon: Icon }) => (
             <Card key={label} className="p-4 text-center">
               <Icon size={18} className="text-accent mx-auto mb-2" />
@@ -259,24 +329,28 @@ export function RoleplayModule() {
         </div>
 
         {/* Strengths & Improvements */}
-        <div className="grid gap-6 md:grid-cols-2 mb-8">
-          <Card className="p-6 border-success/30" style={{ background: 'color-mix(in srgb, var(--success-light) 30%, var(--bg-secondary))' }}>
-            <h3 className="font-semibold text-base text-success mb-4 flex items-center gap-2">
-              <Check size={18} /> Strengths
+        <div className="grid gap-4 md:grid-cols-2 mb-6">
+          <Card className="p-5 border-success/30 bg-success/5">
+            <h3 className="font-semibold text-sm text-success mb-3 flex items-center gap-2">
+              <Check size={15} /> Strengths
             </h3>
             <ul className="space-y-2">
               {feedback.strengths.map((s, i) => (
-                <li key={i} className="text-sm flex gap-2"><span className="text-success mt-0.5">✓</span>{s}</li>
+                <li key={i} className="text-sm flex gap-2 text-text-secondary leading-relaxed">
+                  <span className="text-success shrink-0 mt-0.5">✓</span>{s}
+                </li>
               ))}
             </ul>
           </Card>
-          <Card className="p-6 border-warning/30" style={{ background: 'color-mix(in srgb, var(--warning-light) 30%, var(--bg-secondary))' }}>
-            <h3 className="font-semibold text-base text-warning mb-4 flex items-center gap-2">
-              <RefreshCw size={18} /> Areas to Improve
+          <Card className="p-5 border-warning/30 bg-warning/5">
+            <h3 className="font-semibold text-sm text-warning mb-3 flex items-center gap-2">
+              <RefreshCw size={15} /> Areas to Improve
             </h3>
             <ul className="space-y-2">
               {feedback.improvements.map((s, i) => (
-                <li key={i} className="text-sm flex gap-2"><span className="text-warning mt-0.5">→</span>{s}</li>
+                <li key={i} className="text-sm flex gap-2 text-text-secondary leading-relaxed">
+                  <span className="text-warning shrink-0 mt-0.5">→</span>{s}
+                </li>
               ))}
             </ul>
           </Card>
@@ -284,19 +358,19 @@ export function RoleplayModule() {
 
         {/* Better Phrases */}
         {feedback.betterPhrases.length > 0 && (
-          <Card className="p-6 mb-8">
-            <h3 className="font-semibold text-base mb-4 flex items-center gap-2">
-              <Lightbulb size={18} className="text-accent" /> Better Expressions
+          <Card className="p-5 mb-8">
+            <h3 className="font-semibold text-sm mb-4 flex items-center gap-2">
+              <Lightbulb size={15} className="text-accent" /> Better Expressions
             </h3>
             <div className="space-y-3">
               {feedback.betterPhrases.map((phrase, i) => (
                 <div key={i} className="grid grid-cols-2 gap-4 text-sm p-3 rounded-xl bg-bg-primary border border-bg-tertiary">
                   <div>
-                    <span className="text-xs text-text-muted block mb-1 font-medium">You said</span>
+                    <span className="text-xs text-text-muted block mb-1 font-medium uppercase tracking-wide">You said</span>
                     <span className="text-danger">"{phrase.used}"</span>
                   </div>
                   <div>
-                    <span className="text-xs text-text-muted block mb-1 font-medium">Better</span>
+                    <span className="text-xs text-text-muted block mb-1 font-medium uppercase tracking-wide">Better</span>
                     <span className="text-success font-medium">"{phrase.better}"</span>
                   </div>
                 </div>
@@ -306,11 +380,11 @@ export function RoleplayModule() {
         )}
 
         <div className="flex gap-3 justify-center">
-          <Button variant="secondary" onClick={() => { setFeedback(null); setActiveScenario(null); }}>
+          <Button variant="secondary" onClick={() => { setFeedback(null); setActiveScenario(null); setCallState('idle'); }}>
             Try Another
           </Button>
           <Button size="lg" onClick={finishModule}>
-            Complete Practice
+            Collect +{totalXp} XP
           </Button>
         </div>
       </div>

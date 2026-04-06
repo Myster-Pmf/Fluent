@@ -234,11 +234,16 @@ export interface RoleplayFeedback {
   strengths: string[];
   improvements: string[];
   betterPhrases: Array<{ used: string; better: string }>;
-  overallScore: number;
+  overallScore: number;        // 1-10
+  grammarScore: number;        // 1-10
+  vocabularyScore: number;     // 1-10
+  coherenceScore: number;      // 1-10
   encouragement: string;
   transcript: RoleplayMessage[];
   durationSeconds: number;
   turnCount: number;
+  xpEarned: number;            // base XP from score
+  bonusXp: number;             // bonus for exceptional performance
 }
 
 // ─── AI Config ────────────────────────────────────────────────────────────────
