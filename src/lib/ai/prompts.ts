@@ -24,35 +24,41 @@ Return JSON ONLY (no markdown):
   // ─── Roleplay Feedback ────────────────────────────────────────────────────────
   feedbackSystem: `You are an expert English speaking coach. Analyze conversation transcripts and provide detailed, constructive feedback with specific scores to help learners improve their spoken English.`,
 
-  feedbackUser: (transcript: string, scenarioContext: string) =>
+  feedbackUser: (transcript: string, scenarioContext: string, userTurnCount: number, durationSeconds: number) =>
     `Analyze this English conversation transcript from a language learner.
 
 Scenario: ${scenarioContext}
+Student turns: ${userTurnCount}
+Duration: ${Math.round(durationSeconds / 60)} minute(s)
 
-Transcript:
+Transcript (Student = the learner, AI Partner = the practice partner):
 ${transcript}
 
-Score the USER's performance only (not the AI) on these dimensions (1-10):
-- grammarScore: correctness of grammar, sentence structure, verb tenses
-- vocabularyScore: range and appropriateness of vocabulary, use of idiomatic expressions
-- coherenceScore: logical flow, staying on topic, natural conversation progression
-- overallScore: holistic overall performance (not just average — consider effort and context)
+IMPORTANT: Score ONLY the "Student" lines — ignore the "AI Partner" lines completely.
+Base your scores on actual evidence from the transcript. Do NOT default to 7 — be accurate and honest.
 
-XP Rules:
-- baseXp: 1 point per overall score point (score 7 → 7 XP, score 10 → 10 XP). Max 10.
-- bonusXp: 0–20 extra XP awarded at your discretion for standout performance. Award bonus XP if the user excelled in all areas (e.g. all scores 8+), showed exceptional vocabulary, or made outstanding effort. Be generous but fair. 0 means no bonus.
+Score dimensions (1-10, where 1=very poor, 5=average, 10=excellent):
+- grammarScore: correctness of grammar, sentence structure, verb tenses in the student's lines
+- vocabularyScore: range, variety and naturalness of vocabulary the student used
+- coherenceScore: how well student's responses connected to what was said, logical flow, relevance
+- overallScore: holistic performance considering all factors (not an average — your judgment)
 
-Return JSON ONLY (no markdown, no explanation):
+Bonus XP (0-20): Award ONLY if student genuinely excelled. Award 0 for average performance.
+- 1-10: slightly above average in one area
+- 11-20: outstanding across multiple areas
+- 0: average or below average
+
+Return JSON ONLY (no markdown):
 {
-  "strengths": ["2-3 specific strengths with examples from transcript"],
-  "improvements": ["2-3 specific, actionable improvements"],
-  "betterPhrases": [{"used": "exact phrase user said", "better": "more natural/correct alternative"}],
-  "grammarScore": 7,
-  "vocabularyScore": 7,
-  "coherenceScore": 7,
-  "overallScore": 7,
+  "strengths": ["specific strength with a direct quote or example from the transcript"],
+  "improvements": ["specific, actionable improvement with example of what to say instead"],
+  "betterPhrases": [{"used": "exact words student said", "better": "more natural alternative"}],
+  "grammarScore": 5,
+  "vocabularyScore": 5,
+  "coherenceScore": 5,
+  "overallScore": 5,
   "bonusXp": 0,
-  "encouragement": "personalized 1-2 sentence encouraging message addressing the user directly"
+  "encouragement": "honest, personalized 1-2 sentence message addressing the student directly"
 }`,
 
   // ─── Roleplay System ─────────────────────────────────────────────────────────

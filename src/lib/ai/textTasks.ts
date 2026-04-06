@@ -103,26 +103,46 @@ export async function generateRoleplayFeedback(
   messages: RoleplayMessage[],
   scenarioContext: string
 ): Promise<RoleplayFeedback> {
+  const durationSeconds = messages.length > 1
+    ? Math.round((messages[messages.length - 1].timestamp.getTime() - messages[0].timestamp.getTime()) / 1000)
+    : 0;
+  const userTurns = messages.filter(m => m.role === 'user');
+
+  // Guard: if user said nothing meaningful, return minimal score immediately
+  const userWords = userTurns.map(m => m.text.trim()).join(' ').split(/\s+/).filter(Boolean).length;
+  if (userTurns.length === 0 || userWords < 5) {
+    return {
+      strengths: [],
+      improvements: ['Try to actively participate — speak at least a few sentences in the conversation.'],
+      betterPhrases: [],
+      overallScore: 1,
+      grammarScore: 1,
+      vocabularyScore: 1,
+      coherenceScore: 1,
+      encouragement: 'It looks like the conversation was very short. Jump in and speak — every attempt counts!',
+      transcript: messages,
+      durationSeconds,
+      turnCount: 0,
+      xpEarned: 1,
+      bonusXp: 0,
+    };
+  }
+
   const client = getAIClient();
   const model = getModelName();
 
+  // Build transcript with clear role labels and include scenario role info
   const transcript = messages
-    .map(m => `${m.role === 'user' ? 'User' : 'AI'}: ${m.text}`)
+    .map(m => `${m.role === 'user' ? 'Student' : 'AI Partner'}: ${m.text}`)
     .join('\n');
-
-  const durationSeconds = messages.length > 0
-    ? Math.round((messages[messages.length - 1].timestamp.getTime() - messages[0].timestamp.getTime()) / 1000)
-    : 0;
-
-  const userTurns = messages.filter(m => m.role === 'user');
 
   const response = await client.chat.completions.create({
     model,
     messages: [
       { role: 'system', content: PROMPTS.feedbackSystem },
-      { role: 'user', content: PROMPTS.feedbackUser(transcript, scenarioContext) },
+      { role: 'user', content: PROMPTS.feedbackUser(transcript, scenarioContext, userTurns.length, durationSeconds) },
     ],
-    temperature: 0.6,
+    temperature: 0.4,
     max_tokens: 1500,
     response_format: { type: 'json_object' },
   });
@@ -147,14 +167,15 @@ export async function generateRoleplayFeedback(
     throw new Error('Failed to parse feedback — please try again.');
   }
 
-  const overallScore = Math.min(10, Math.max(1, parsed.overallScore ?? 7));
-  const grammarScore = Math.min(10, Math.max(1, parsed.grammarScore ?? 7));
-  const vocabularyScore = Math.min(10, Math.max(1, parsed.vocabularyScore ?? 7));
-  const coherenceScore = Math.min(10, Math.max(1, parsed.coherenceScore ?? 7));
+  // Clamp all scores strictly to 1-10
+  const overallScore = Math.min(10, Math.max(1, Math.round(parsed.overallScore ?? 5)));
+  const grammarScore = Math.min(10, Math.max(1, Math.round(parsed.grammarScore ?? 5)));
+  const vocabularyScore = Math.min(10, Math.max(1, Math.round(parsed.vocabularyScore ?? 5)));
+  const coherenceScore = Math.min(10, Math.max(1, Math.round(parsed.coherenceScore ?? 5)));
 
   // XP: 1 XP per overall score point (max 10), bonus 0-20 decided by AI
-  const baseXp = overallScore; // score 7 → 7 XP, score 10 → 10 XP
-  const bonusXp = Math.min(20, Math.max(0, parsed.bonusXp ?? 0));
+  const baseXp = overallScore;
+  const bonusXp = Math.min(20, Math.max(0, Math.round(parsed.bonusXp ?? 0)));
 
   return {
     strengths: parsed.strengths ?? [],
@@ -164,7 +185,7 @@ export async function generateRoleplayFeedback(
     grammarScore,
     vocabularyScore,
     coherenceScore,
-    encouragement: parsed.encouragement ?? 'Great job practicing today!',
+    encouragement: parsed.encouragement ?? 'Keep practicing — every conversation makes you better!',
     transcript: messages,
     durationSeconds,
     turnCount: userTurns.length,

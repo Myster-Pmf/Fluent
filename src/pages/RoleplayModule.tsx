@@ -120,6 +120,9 @@ export function RoleplayModule() {
   const [isFetchingHint, setIsFetchingHint] = useState(false);
   const hintAbortRef = useRef<AbortController | null>(null);
 
+  // Mobile context modal
+  const [showContextModal, setShowContextModal] = useState(false);
+
   const endRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -425,161 +428,192 @@ export function RoleplayModule() {
   }
 
 
-  // ── Lobby View (scenario selected, call not started yet) ──────────────────
+  // ── Context Panel (shared between lobby + active on mobile) ───────────────
+  const ContextPanel = ({ scenario }: { scenario: RoleplayScenario }) => (
+    <div className="flex flex-col overflow-y-auto h-full">
+      <div className="p-5 text-center border-b border-bg-tertiary">
+        <div className={cn(
+          'w-16 h-16 rounded-full mx-auto flex items-center justify-center',
+          status === 'speaking' ? 'bg-accent ring-4 ring-accent/30 animate-pulse' : 'bg-bg-tertiary'
+        )}>
+          <Bot size={28} className={status === 'speaking' ? 'text-white' : 'text-text-secondary'} />
+        </div>
+        <p className="font-display font-semibold text-sm mt-2">{scenario.aiRole}</p>
+        <p className="text-xs text-text-muted">AI Character</p>
+        {callState === 'active' && (
+          <div className="flex items-center gap-3 mt-3 justify-center">
+            <div className={cn('w-8 h-8 rounded-full flex items-center justify-center', status === 'listening' ? 'bg-success/20 ring-2 ring-success' : 'bg-bg-tertiary')}>
+              <User size={14} className={status === 'listening' ? 'text-success' : 'text-text-muted'} />
+            </div>
+            <p className="text-xs font-medium text-text-secondary">{scenario.userRole} (You)</p>
+          </div>
+        )}
+      </div>
+      <div className="p-4 border-b border-bg-tertiary">
+        <div className="flex items-center gap-2 mb-1.5">
+          <Target size={12} className="text-accent" />
+          <span className="text-[10px] font-bold uppercase tracking-widest text-text-muted">Goal</span>
+        </div>
+        <p className="text-xs text-text-secondary leading-relaxed">{scenario.goal}</p>
+      </div>
+      <div className="p-4 border-b border-bg-tertiary">
+        <div className="flex items-center gap-2 mb-1.5">
+          <MessageSquare size={12} className="text-accent" />
+          <span className="text-[10px] font-bold uppercase tracking-widest text-text-muted">Context</span>
+        </div>
+        <p className="text-xs text-text-secondary leading-relaxed">{scenario.context}</p>
+      </div>
+      {scenario.tips && scenario.tips.length > 0 && (
+        <div className="p-4">
+          <div className="flex items-center gap-2 mb-2">
+            <Lightbulb size={12} className="text-accent" />
+            <span className="text-[10px] font-bold uppercase tracking-widest text-text-muted">Tips</span>
+          </div>
+          <ul className="space-y-1.5">
+            {scenario.tips.map((tip, i) => (
+              <li key={i} className="text-xs text-text-secondary flex gap-2 leading-relaxed">
+                <span className="text-accent shrink-0 mt-0.5">•</span>{tip}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
+  );
+
+  // ── Lobby View ────────────────────────────────────────────────────────────
   if (activeScenario && callState === 'lobby') {
     return (
       <div className="h-[calc(100vh-64px)] flex flex-col overflow-hidden animate-fade-in-up">
         {/* Top bar */}
-        <div className="flex items-center justify-between px-6 py-3 border-b border-bg-tertiary bg-bg-secondary/80 backdrop-blur shrink-0">
+        <div className="flex items-center justify-between px-4 py-3 border-b border-bg-tertiary bg-bg-secondary/80 backdrop-blur shrink-0">
           <button
             onClick={() => { setActiveScenario(null); setCallState('idle'); }}
-            className="flex items-center gap-2 text-sm text-text-muted hover:text-text-primary transition-colors"
+            className="flex items-center gap-1.5 text-sm text-text-muted hover:text-text-primary transition-colors"
           >
             <ChevronRight size={14} className="rotate-180" /> Back
           </button>
-          <Badge variant={difficultyVariant[activeScenario.difficulty] ?? 'default'} className="capitalize">
+          <h2 className="font-display font-bold text-sm truncate mx-4 flex-1 text-center">{activeScenario.title}</h2>
+          <Badge variant={difficultyVariant[activeScenario.difficulty] ?? 'default'} className="capitalize shrink-0">
             {activeScenario.difficulty}
           </Badge>
         </div>
 
-        {/* Two-panel body */}
+        {/* Body: desktop=two-panel, mobile=stacked */}
         <div className="flex flex-1 overflow-hidden">
-          {/* LEFT PANEL */}
-          <div className="w-80 shrink-0 border-r border-bg-tertiary bg-bg-secondary flex flex-col overflow-y-auto">
-            <div className="p-6 text-center border-b border-bg-tertiary">
-              <div className="w-20 h-20 rounded-full bg-bg-tertiary mx-auto flex items-center justify-center">
-                <Bot size={36} className="text-text-secondary" />
-              </div>
-              <p className="font-display font-semibold text-base mt-3">{activeScenario.aiRole}</p>
-              <p className="text-xs text-text-muted mt-0.5">AI Character</p>
-            </div>
-            <div className="p-4 border-b border-bg-tertiary">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-full bg-bg-tertiary flex items-center justify-center">
-                  <User size={18} className="text-text-muted" />
-                </div>
-                <div>
-                  <p className="font-medium text-sm">{activeScenario.userRole}</p>
-                  <p className="text-xs text-text-muted">You</p>
-                </div>
-              </div>
-            </div>
-            <div className="p-4 border-b border-bg-tertiary">
-              <div className="flex items-center gap-2 mb-2">
-                <Target size={14} className="text-accent" />
-                <span className="text-xs font-semibold uppercase tracking-widest text-text-muted">Goal</span>
-              </div>
-              <p className="text-sm text-text-secondary leading-relaxed">{activeScenario.goal}</p>
-            </div>
-            <div className="p-4 border-b border-bg-tertiary">
-              <div className="flex items-center gap-2 mb-2">
-                <MessageSquare size={14} className="text-accent" />
-                <span className="text-xs font-semibold uppercase tracking-widest text-text-muted">Context</span>
-              </div>
-              <p className="text-sm text-text-secondary leading-relaxed">{activeScenario.context}</p>
-            </div>
-            {activeScenario.tips && activeScenario.tips.length > 0 && (
-              <div className="p-4 flex-1">
-                <div className="flex items-center gap-2 mb-3">
-                  <Lightbulb size={14} className="text-accent" />
-                  <span className="text-xs font-semibold uppercase tracking-widest text-text-muted">Tips</span>
-                </div>
-                <ul className="space-y-2">
-                  {activeScenario.tips.map((tip, i) => (
-                    <li key={i} className="text-xs text-text-secondary flex gap-2 leading-relaxed">
-                      <span className="text-accent mt-0.5 shrink-0">•</span>{tip}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
+          {/* Left context panel — hidden on mobile (shown in modal instead) */}
+          <div className="hidden md:flex w-72 shrink-0 border-r border-bg-tertiary bg-bg-secondary flex-col">
+            <ContextPanel scenario={activeScenario} />
           </div>
 
-          {/* RIGHT PANEL — pre-call */}
-          <div className="flex-1 flex flex-col items-center justify-center bg-bg-primary gap-8 p-8">
-            <div className="text-center max-w-sm">
-              <h2 className="font-display text-2xl font-bold mb-2">{activeScenario.title}</h2>
+          {/* Right panel — start call */}
+          <div className="flex-1 flex flex-col items-center justify-center bg-bg-primary gap-6 p-6 overflow-y-auto">
+            {/* Mobile: show context inline as card */}
+            <div className="md:hidden w-full max-w-sm">
+              <div className="rounded-2xl bg-bg-secondary border border-bg-tertiary p-4 text-sm space-y-3">
+                <div>
+                  <span className="text-[10px] font-bold uppercase tracking-widest text-text-muted">Goal</span>
+                  <p className="text-text-secondary mt-0.5 text-xs leading-relaxed">{activeScenario.goal}</p>
+                </div>
+                <div>
+                  <span className="text-[10px] font-bold uppercase tracking-widest text-text-muted">Context</span>
+                  <p className="text-text-secondary mt-0.5 text-xs leading-relaxed">{activeScenario.context}</p>
+                </div>
+              </div>
+            </div>
+
+            <div className="text-center max-w-xs">
+              <h2 className="font-display text-xl font-bold mb-1">{activeScenario.title}</h2>
               <p className="text-text-muted text-sm">
-                You'll play <span className="font-semibold text-text-primary">{activeScenario.userRole}</span> speaking with an AI <span className="font-semibold text-text-primary">{activeScenario.aiRole}</span>. Make sure your microphone is ready.
+                You play <span className="font-semibold text-text-primary">{activeScenario.userRole}</span> speaking with an AI <span className="font-semibold text-text-primary">{activeScenario.aiRole}</span>.
               </p>
             </div>
 
-            {/* Mic permission hint */}
-            <div className="flex flex-col items-center gap-6">
-              {/* Big pulsing call button */}
-              <div className="relative">
-                <div className="absolute inset-0 rounded-full bg-success/20 animate-ping scale-125" />
-                <button
-                  onClick={() => beginCall(activeScenario)}
-                  className="relative w-24 h-24 rounded-full bg-success text-white flex flex-col items-center justify-center gap-1.5 shadow-xl hover:bg-success/90 transition-all duration-200 active:scale-95 hover:shadow-2xl hover:shadow-success/30"
-                >
-                  <Mic size={28} />
-                  <span className="text-[10px] font-bold uppercase tracking-wider">Start</span>
-                </button>
-              </div>
-              <p className="text-xs text-text-muted">Click to start the live conversation</p>
+            {/* Start button */}
+            <div className="relative">
+              <div className="absolute inset-0 rounded-full bg-success/20 animate-ping scale-125" />
+              <button
+                onClick={() => beginCall(activeScenario)}
+                className="relative w-20 h-20 md:w-24 md:h-24 rounded-full bg-success text-white flex flex-col items-center justify-center gap-1 shadow-xl hover:bg-success/90 transition-all duration-200 active:scale-95"
+              >
+                <Mic size={24} />
+                <span className="text-[9px] font-bold uppercase tracking-wider">Start</span>
+              </button>
             </div>
+            <p className="text-xs text-text-muted">Tap to start the live conversation</p>
 
             {/* Hint toggle */}
             {hintConfig.hintEnabled && (
-              <div className="flex items-center gap-3 px-5 py-3 rounded-xl bg-bg-secondary border border-bg-tertiary">
-                <Sparkles size={16} className="text-accent shrink-0" />
+              <div className="flex items-center gap-3 px-4 py-3 rounded-xl bg-bg-secondary border border-bg-tertiary w-full max-w-xs">
+                <Sparkles size={15} className="text-accent shrink-0" />
                 <div className="flex-1">
                   <p className="text-sm font-medium">Response Hints</p>
-                  <p className="text-xs text-text-muted">Show suggested replies after AI speaks</p>
+                  <p className="text-xs text-text-muted">AI suggestions after each turn</p>
                 </div>
                 <Toggle checked={hintEnabled} onChange={setHintEnabled} />
               </div>
             )}
-
-            {/* Checklist */}
-            <div className="flex gap-6 text-xs text-text-muted">
-              <span className="flex items-center gap-1.5"><Check size={12} className="text-success" /> Microphone</span>
-              <span className="flex items-center gap-1.5"><Check size={12} className="text-success" /> Speaker</span>
-              <span className="flex items-center gap-1.5"><Check size={12} className="text-success" /> Gemini Live</span>
-            </div>
           </div>
         </div>
       </div>
     );
   }
 
-  // ── Active Call View (Two Panel) ──────────────────────────────────────────
+  // ── Active Call View ──────────────────────────────────────────────────────
   if (activeScenario && callState === 'active') {
     return (
       <div className="h-[calc(100vh-64px)] flex flex-col overflow-hidden animate-fade-in-up">
         {/* Top bar */}
-        <div className="flex items-center justify-between px-6 py-3 border-b border-bg-tertiary bg-bg-secondary/80 backdrop-blur shrink-0">
-          <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-full bg-accent/10 flex items-center justify-center">
-              <Zap size={16} className="text-accent" />
+        <div className="flex items-center justify-between px-4 py-3 border-b border-bg-tertiary bg-bg-secondary/80 backdrop-blur shrink-0">
+          <div className="flex items-center gap-2">
+            <div className="w-7 h-7 rounded-full bg-accent/10 flex items-center justify-center">
+              <Zap size={14} className="text-accent" />
             </div>
             <div>
-              <h2 className="font-display font-bold text-sm leading-none">{activeScenario.title}</h2>
+              <h2 className="font-display font-bold text-xs leading-none">{activeScenario.title}</h2>
               <div className="mt-0.5"><StatusDot status={status} /></div>
             </div>
           </div>
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-2">
             <CallTimer running={isCallActive} />
-            <Badge variant={difficultyVariant[activeScenario.difficulty] ?? 'default'} className="capitalize">
+            {/* Mobile: floating context button */}
+            <button
+              onClick={() => setShowContextModal(true)}
+              className="md:hidden flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-bg-tertiary text-text-muted text-xs hover:bg-accent/10 hover:text-accent transition-colors"
+            >
+              <Lightbulb size={12} /> Context
+            </button>
+            <Badge variant={difficultyVariant[activeScenario.difficulty] ?? 'default'} className="capitalize hidden sm:flex">
               {activeScenario.difficulty}
             </Badge>
           </div>
         </div>
 
+        {/* Mobile context modal */}
+        {showContextModal && (
+          <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-end md:hidden" onClick={() => setShowContextModal(false)}>
+            <div className="w-full bg-bg-primary rounded-t-3xl max-h-[75vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
+              <div className="flex items-center justify-between px-5 py-4 border-b border-bg-tertiary">
+                <h3 className="font-display font-bold">Scenario Context</h3>
+                <button onClick={() => setShowContextModal(false)} className="text-text-muted hover:text-text-primary text-xl leading-none">×</button>
+              </div>
+              <ContextPanel scenario={activeScenario} />
+            </div>
+          </div>
+        )}
+
         {/* Two-panel body */}
         <div className="flex flex-1 overflow-hidden">
-
-          {/* ── LEFT PANEL: Context & Character Info ─────────────────────── */}
-          <div className="w-80 shrink-0 border-r border-bg-tertiary bg-bg-secondary flex flex-col overflow-y-auto">
-            {/* AI Avatar */}
-            <div className="p-6 text-center border-b border-bg-tertiary">
+          {/* Left panel: context — desktop only */}
+          <div className="hidden md:flex w-72 shrink-0 border-r border-bg-tertiary bg-bg-secondary flex-col">
+            {/* AI avatar */}
+            <div className="p-5 text-center border-b border-bg-tertiary">
               <div className="relative inline-block">
                 <div className={cn(
-                  'w-20 h-20 rounded-full mx-auto flex items-center justify-center text-3xl font-display font-bold transition-all duration-500',
-                  status === 'speaking' ? 'bg-accent text-white shadow-lg shadow-accent/30 scale-110' : 'bg-bg-tertiary text-text-secondary'
+                  'w-16 h-16 rounded-full mx-auto flex items-center justify-center transition-all duration-500',
+                  status === 'speaking' ? 'bg-accent shadow-lg shadow-accent/30 scale-110' : 'bg-bg-tertiary'
                 )}>
-                  <Bot size={36} className={status === 'speaking' ? 'text-white' : 'text-text-secondary'} />
+                  <Bot size={28} className={status === 'speaking' ? 'text-white' : 'text-text-secondary'} />
                 </div>
                 {status === 'speaking' && (
                   <>
@@ -588,30 +622,23 @@ export function RoleplayModule() {
                   </>
                 )}
               </div>
-              <div className="mt-3">
-                <p className="font-display font-semibold text-base">{activeScenario.aiRole}</p>
-                <p className="text-xs text-text-muted mt-0.5">AI Character</p>
-              </div>
-              <div className="mt-3">
+              <p className="font-display font-semibold text-sm mt-2">{activeScenario.aiRole}</p>
+              <p className="text-xs text-text-muted">AI Character</p>
+              <div className="mt-2 flex justify-center">
                 <SoundBars active={status === 'speaking'} />
               </div>
             </div>
-
-            {/* You */}
             <div className="p-4 border-b border-bg-tertiary">
               <div className="flex items-center gap-3">
-                <div className={cn(
-                  'w-10 h-10 rounded-full flex items-center justify-center transition-all duration-300',
-                  status === 'listening' ? 'bg-success/20 ring-2 ring-success' : 'bg-bg-tertiary'
-                )}>
-                  <User size={18} className={status === 'listening' ? 'text-success' : 'text-text-muted'} />
+                <div className={cn('w-9 h-9 rounded-full flex items-center justify-center transition-all', status === 'listening' ? 'bg-success/20 ring-2 ring-success' : 'bg-bg-tertiary')}>
+                  <User size={16} className={status === 'listening' ? 'text-success' : 'text-text-muted'} />
                 </div>
                 <div>
                   <p className="font-medium text-sm">{activeScenario.userRole}</p>
                   <p className="text-xs text-text-muted">You</p>
                 </div>
                 {status === 'listening' && (
-                  <div className="ml-auto flex items-center gap-1.5">
+                  <div className="ml-auto flex items-center gap-1">
                     <span className="w-1.5 h-1.5 rounded-full bg-success animate-bounce" style={{ animationDelay: '0ms' }} />
                     <span className="w-1.5 h-1.5 rounded-full bg-success animate-bounce" style={{ animationDelay: '150ms' }} />
                     <span className="w-1.5 h-1.5 rounded-full bg-success animate-bounce" style={{ animationDelay: '300ms' }} />
@@ -619,36 +646,30 @@ export function RoleplayModule() {
                 )}
               </div>
             </div>
-
-            {/* Scenario context */}
             <div className="p-4 border-b border-bg-tertiary">
-              <div className="flex items-center gap-2 mb-2">
-                <Target size={14} className="text-accent" />
-                <span className="text-xs font-semibold uppercase tracking-widest text-text-muted">Goal</span>
+              <div className="flex items-center gap-2 mb-1.5">
+                <Target size={12} className="text-accent" />
+                <span className="text-[10px] font-bold uppercase tracking-widest text-text-muted">Goal</span>
               </div>
-              <p className="text-sm text-text-secondary leading-relaxed">{activeScenario.goal}</p>
+              <p className="text-xs text-text-secondary leading-relaxed">{activeScenario.goal}</p>
             </div>
-
             <div className="p-4 border-b border-bg-tertiary">
-              <div className="flex items-center gap-2 mb-2">
-                <MessageSquare size={14} className="text-accent" />
-                <span className="text-xs font-semibold uppercase tracking-widest text-text-muted">Context</span>
+              <div className="flex items-center gap-2 mb-1.5">
+                <MessageSquare size={12} className="text-accent" />
+                <span className="text-[10px] font-bold uppercase tracking-widest text-text-muted">Context</span>
               </div>
-              <p className="text-sm text-text-secondary leading-relaxed">{activeScenario.context}</p>
+              <p className="text-xs text-text-secondary leading-relaxed">{activeScenario.context}</p>
             </div>
-
-            {/* Tips */}
             {activeScenario.tips && activeScenario.tips.length > 0 && (
               <div className="p-4 flex-1">
-                <div className="flex items-center gap-2 mb-3">
-                  <Lightbulb size={14} className="text-accent" />
-                  <span className="text-xs font-semibold uppercase tracking-widest text-text-muted">Tips</span>
+                <div className="flex items-center gap-2 mb-2">
+                  <Lightbulb size={12} className="text-accent" />
+                  <span className="text-[10px] font-bold uppercase tracking-widest text-text-muted">Tips</span>
                 </div>
-                <ul className="space-y-2">
+                <ul className="space-y-1.5">
                   {activeScenario.tips.map((tip, i) => (
                     <li key={i} className="text-xs text-text-secondary flex gap-2 leading-relaxed">
-                      <span className="text-accent mt-0.5 shrink-0">•</span>
-                      {tip}
+                      <span className="text-accent shrink-0">•</span>{tip}
                     </li>
                   ))}
                 </ul>
@@ -656,16 +677,16 @@ export function RoleplayModule() {
             )}
           </div>
 
-          {/* ── RIGHT PANEL: Live Call Interface ─────────────────────────── */}
+          {/* Right panel: transcript + controls */}
           <div className="flex-1 flex flex-col overflow-hidden bg-bg-primary">
-            {/* Transcript feed */}
-            <div className="flex-1 overflow-y-auto p-6 space-y-4 custom-scrollbar">
+            {/* Transcript */}
+            <div className="flex-1 overflow-y-auto p-4 md:p-6 space-y-4 custom-scrollbar">
               {messages.length === 0 && !liveAiText && (
-                <div className="flex flex-col items-center justify-center h-full text-center gap-4 opacity-60">
-                  <Volume2 size={32} className="text-text-muted" />
+                <div className="flex flex-col items-center justify-center h-full text-center gap-3 opacity-60">
+                  <Volume2 size={28} className="text-text-muted" />
                   <div>
-                    <p className="font-medium text-text-secondary">Conversation will appear here</p>
-                    <p className="text-sm text-text-muted mt-1">
+                    <p className="font-medium text-text-secondary text-sm">Conversation will appear here</p>
+                    <p className="text-xs text-text-muted mt-1">
                       {status === 'connecting' ? 'Connecting to Gemini Live…' : 'Speak to start the conversation'}
                     </p>
                   </div>
@@ -673,28 +694,17 @@ export function RoleplayModule() {
               )}
 
               {messages.map((msg, idx) => (
-                <div
-                  key={idx}
-                  className={cn('flex gap-3 animate-fade-in-up', msg.role === 'user' ? 'flex-row-reverse' : 'flex-row')}
-                >
-                  {/* Avatar */}
-                  <div className={cn(
-                    'w-8 h-8 rounded-full flex items-center justify-center shrink-0 mt-0.5',
-                    msg.role === 'user' ? 'bg-accent/20' : 'bg-bg-tertiary'
-                  )}>
-                    {msg.role === 'user'
-                      ? <User size={14} className="text-accent" />
-                      : <Bot size={14} className="text-text-secondary" />
-                    }
+                <div key={idx} className={cn('flex gap-2.5 animate-fade-in-up', msg.role === 'user' ? 'flex-row-reverse' : 'flex-row')}>
+                  <div className={cn('w-7 h-7 rounded-full flex items-center justify-center shrink-0 mt-0.5', msg.role === 'user' ? 'bg-accent/20' : 'bg-bg-tertiary')}>
+                    {msg.role === 'user' ? <User size={12} className="text-accent" /> : <Bot size={12} className="text-text-secondary" />}
                   </div>
-                  {/* Bubble */}
                   <div className={cn(
-                    'max-w-[75%] rounded-2xl px-4 py-3 text-sm leading-relaxed',
+                    'max-w-[80%] rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed',
                     msg.role === 'user'
                       ? 'bg-accent text-white rounded-tr-sm'
                       : 'bg-bg-secondary border border-bg-tertiary text-text-primary rounded-tl-sm'
                   )}>
-                    <span className={cn('text-[10px] font-semibold uppercase tracking-widest block mb-1', msg.role === 'user' ? 'text-white/60' : 'text-text-muted')}>
+                    <span className={cn('text-[9px] font-bold uppercase tracking-widest block mb-0.5', msg.role === 'user' ? 'text-white/60' : 'text-text-muted')}>
                       {msg.role === 'user' ? 'You' : activeScenario.aiRole}
                     </span>
                     {msg.text}
@@ -702,16 +712,14 @@ export function RoleplayModule() {
                 </div>
               ))}
 
-              {/* Live streaming AI text bubble */}
+              {/* Live AI streaming bubble */}
               {liveAiText && (
-                <div className="flex gap-3 flex-row animate-fade-in-up">
-                  <div className="w-8 h-8 rounded-full bg-accent flex items-center justify-center shrink-0 mt-0.5">
-                    <Bot size={14} className="text-white" />
+                <div className="flex gap-2.5 flex-row animate-fade-in-up">
+                  <div className="w-7 h-7 rounded-full bg-accent flex items-center justify-center shrink-0 mt-0.5">
+                    <Bot size={12} className="text-white" />
                   </div>
-                  <div className="max-w-[75%] rounded-2xl rounded-tl-sm px-4 py-3 text-sm leading-relaxed bg-accent/10 border border-accent/30 text-text-primary">
-                    <span className="text-[10px] font-semibold uppercase tracking-widest block mb-1 text-accent">
-                      {activeScenario.aiRole} · Live
-                    </span>
+                  <div className="max-w-[80%] rounded-2xl rounded-tl-sm px-3.5 py-2.5 text-sm leading-relaxed bg-accent/10 border border-accent/30 text-text-primary">
+                    <span className="text-[9px] font-bold uppercase tracking-widest block mb-0.5 text-accent">{activeScenario.aiRole} · Live</span>
                     {liveAiText}
                     <span className="inline-block w-1 h-3.5 bg-accent ml-1 align-middle animate-pulse rounded-sm" />
                   </div>
@@ -720,16 +728,14 @@ export function RoleplayModule() {
 
               {/* Response hint bubble */}
               {hintEnabled && (isFetchingHint || currentHint) && (
-                <div className="flex gap-3 flex-row-reverse animate-fade-in-up">
-                  <div className="w-8 h-8 rounded-full bg-accent/20 flex items-center justify-center shrink-0 mt-0.5">
-                    <Sparkles size={14} className="text-accent" />
+                <div className="flex gap-2.5 flex-row-reverse animate-fade-in-up">
+                  <div className="w-7 h-7 rounded-full bg-accent/20 flex items-center justify-center shrink-0 mt-0.5">
+                    <Sparkles size={12} className="text-accent" />
                   </div>
-                  <div className="max-w-[75%] rounded-2xl rounded-tr-sm px-4 py-3 text-sm leading-relaxed border-2 border-dashed border-accent/40 bg-accent/5 text-text-secondary">
-                    <span className="text-[10px] font-semibold uppercase tracking-widest block mb-1 text-accent/70 flex items-center gap-1">
-                      <Sparkles size={8} /> Suggested Response
-                    </span>
+                  <div className="max-w-[80%] rounded-2xl rounded-tr-sm px-3.5 py-2.5 text-sm leading-relaxed border-2 border-dashed border-accent/40 bg-accent/5 text-text-secondary">
+                    <span className="text-[9px] font-bold uppercase tracking-widest block mb-0.5 text-accent/70">💡 Suggested</span>
                     {isFetchingHint ? (
-                      <span className="flex gap-1 items-center text-text-muted">
+                      <span className="flex gap-1 items-center">
                         <span className="w-1.5 h-1.5 rounded-full bg-accent/40 animate-bounce" style={{ animationDelay: '0ms' }} />
                         <span className="w-1.5 h-1.5 rounded-full bg-accent/40 animate-bounce" style={{ animationDelay: '150ms' }} />
                         <span className="w-1.5 h-1.5 rounded-full bg-accent/40 animate-bounce" style={{ animationDelay: '300ms' }} />
@@ -745,50 +751,30 @@ export function RoleplayModule() {
             </div>
 
             {/* Bottom controls */}
-            <div className="shrink-0 border-t border-bg-tertiary bg-bg-secondary/80 backdrop-blur p-5">
+            <div className="shrink-0 border-t border-bg-tertiary bg-bg-secondary/80 backdrop-blur p-4 md:p-5">
               <div className="flex items-center justify-center gap-6">
-                {/* Mic indicator */}
-                <div className={cn(
-                  'flex flex-col items-center gap-1.5 transition-opacity',
-                  status === 'listening' ? 'opacity-100' : 'opacity-30'
-                )}>
-                  <div className={cn(
-                    'w-10 h-10 rounded-full flex items-center justify-center border-2 transition-all',
-                    status === 'listening' ? 'border-success bg-success/10 record-pulse' : 'border-bg-tertiary bg-bg-secondary'
-                  )}>
-                    <Mic size={18} className={status === 'listening' ? 'text-success' : 'text-text-muted'} />
+                <div className={cn('flex flex-col items-center gap-1.5 transition-opacity', status === 'listening' ? 'opacity-100' : 'opacity-30')}>
+                  <div className={cn('w-10 h-10 rounded-full flex items-center justify-center border-2 transition-all', status === 'listening' ? 'border-success bg-success/10' : 'border-bg-tertiary bg-bg-secondary')}>
+                    <Mic size={16} className={status === 'listening' ? 'text-success' : 'text-text-muted'} />
                   </div>
-                  <span className="text-[10px] text-text-muted font-medium">Mic Active</span>
+                  <span className="text-[9px] text-text-muted font-medium">Mic</span>
                 </div>
-
-                {/* End call button */}
                 <button
                   onClick={endSession}
                   disabled={status === 'connecting' || isGeneratingFeedback}
-                  className={cn(
-                    'w-16 h-16 rounded-full flex items-center justify-center transition-all duration-200 active:scale-90 disabled:opacity-50 disabled:pointer-events-none',
-                    'bg-danger text-white shadow-lg hover:bg-danger/90 hover:shadow-xl hover:shadow-danger/30'
-                  )}
+                  className="w-14 h-14 md:w-16 md:h-16 rounded-full bg-danger text-white flex items-center justify-center shadow-lg hover:bg-danger/90 transition-all active:scale-90 disabled:opacity-50"
                 >
-                  <PhoneOff size={24} />
+                  <PhoneOff size={22} />
                 </button>
-
-                {/* Speaker indicator */}
-                <div className={cn(
-                  'flex flex-col items-center gap-1.5 transition-opacity',
-                  status === 'speaking' ? 'opacity-100' : 'opacity-30'
-                )}>
-                  <div className={cn(
-                    'w-10 h-10 rounded-full flex items-center justify-center border-2 transition-all',
-                    status === 'speaking' ? 'border-accent bg-accent/10' : 'border-bg-tertiary bg-bg-secondary'
-                  )}>
-                    <Volume2 size={18} className={status === 'speaking' ? 'text-accent' : 'text-text-muted'} />
+                <div className={cn('flex flex-col items-center gap-1.5 transition-opacity', status === 'speaking' ? 'opacity-100' : 'opacity-30')}>
+                  <div className={cn('w-10 h-10 rounded-full flex items-center justify-center border-2 transition-all', status === 'speaking' ? 'border-accent bg-accent/10' : 'border-bg-tertiary bg-bg-secondary')}>
+                    <Volume2 size={16} className={status === 'speaking' ? 'text-accent' : 'text-text-muted'} />
                   </div>
-                  <span className="text-[10px] text-text-muted font-medium">AI Speaking</span>
+                  <span className="text-[9px] text-text-muted font-medium">AI</span>
                 </div>
               </div>
-              <p className="text-center text-xs text-text-muted mt-3">
-                {status === 'connecting' ? 'Setting up live connection…' : 'Tap End Call when finished to get feedback'}
+              <p className="text-center text-[10px] text-text-muted mt-2">
+                {status === 'connecting' ? 'Setting up…' : 'End call to get feedback'}
               </p>
             </div>
           </div>
@@ -796,7 +782,6 @@ export function RoleplayModule() {
       </div>
     );
   }
-
 
   // ── Scenario Selection (Home) ──────────────────────────────────────────────
   const visiblePacks = ROLEPLAY_SCENARIO_PACKS.filter(p => p.scenarios.length > 0);
