@@ -35,7 +35,7 @@ const router = createBrowserRouter([
       { path: 'onboard', element: <Onboarding /> },
       { path: 'session', element: <Session /> },
       { path: 'podcast', element: <PodcastModule /> },
-      { path: 'passages', element: <PassageModule /> },
+      { path: 'passage', element: <PassageModule /> },
       { path: 'phrases', element: <PhrasesModule /> },
       { path: 'roleplay', element: <RoleplayModule /> },
       { path: 'progress', element: <Progress /> },

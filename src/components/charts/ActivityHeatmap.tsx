@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { Tooltip } from '@/components/ui/Tooltip';
 import { cn } from '@/lib/utils';
 import { format, subDays, startOfWeek, isSameDay } from 'date-fns';
@@ -11,32 +12,32 @@ interface HeatmapData {
 
 interface ActivityHeatmapProps {
   data: HeatmapData[];
-  days?: number; // Usually 364 (52 weeks)
+  days?: number;
 }
 
 export function ActivityHeatmap({ data, days = 364 }: ActivityHeatmapProps) {
-  // Generate the last `days` days
   const today = new Date();
-  const startDate = startOfWeek(subDays(today, days - 1), { weekStartsOn: 0 }); // Sunday start
-  
-  const calendar: Array<{ date: Date; value: HeatmapData | null }> = [];
-  
-  // Fill the calendar array
-  for (let i = 0; i < days; i++) {
-    const date = new Date(startDate);
-    date.setDate(startDate.getDate() + i);
-    
-    const isoDate = format(date, 'yyyy-MM-dd');
-    const value = data.find(d => d.date === isoDate) || null;
-    
-    calendar.push({ date, value });
-  }
 
-  // Group by weeks (7 days per column)
-  const weeks: Array<typeof calendar> = [];
-  for (let i = 0; i < calendar.length; i += 7) {
-    weeks.push(calendar.slice(i, i + 7));
-  }
+  const weeks = useMemo(() => {
+    const startDate = startOfWeek(subDays(today, days - 1), { weekStartsOn: 0 });
+    // Build a lookup map for O(1) access instead of O(n) find per day
+    const dataMap = new Map(data.map(d => [d.date, d]));
+
+    const calendar: Array<{ date: Date; value: HeatmapData | null }> = [];
+    for (let i = 0; i < days; i++) {
+      const date = new Date(startDate);
+      date.setDate(startDate.getDate() + i);
+      const isoDate = format(date, 'yyyy-MM-dd');
+      calendar.push({ date, value: dataMap.get(isoDate) ?? null });
+    }
+
+    const result: Array<typeof calendar> = [];
+    for (let i = 0; i < calendar.length; i += 7) {
+      result.push(calendar.slice(i, i + 7));
+    }
+    return result;
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data, days]);
 
   const getLevelColor = (level?: 0 | 1 | 2 | 3) => {
     switch (level) {

@@ -40,103 +40,95 @@ export function Progress() {
   });
 
   return (
-    <div className="mx-auto max-w-5xl p-6 lg:p-10">
-      <header className="mb-10">
-        <h1 className="font-display flex items-center text-3xl font-bold tracking-tight text-text-primary gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent-light text-accent">
-            <BarChart2 size={22} />
+    <div className="mx-auto max-w-5xl p-4 sm:p-6 lg:p-10">
+      <header className="mb-6 sm:mb-8">
+        <h1 className="font-display flex items-center text-2xl sm:text-3xl font-bold tracking-tight text-text-primary gap-2">
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-accent/10 text-accent shrink-0">
+            <BarChart2 size={20} />
           </div>
           Your Progress
         </h1>
-        <p className="mt-2 text-text-muted">Track your English learning journey over time.</p>
+        <p className="mt-1 text-text-muted text-sm">Track your English learning journey over time.</p>
       </header>
 
-      {/* Main Stats Grid */}
-      <div className="grid gap-6 md:grid-cols-4 mb-8">
-        <Card className="p-6 md:col-span-2 bg-gradient-to-br from-bg-secondary to-bg-tertiary/30">
-          <XPProgressBar 
-            level={levelInfo.level} 
-            currentXP={levelInfo.currentXP} 
-            requiredXP={levelInfo.requiredXP}
-            className="mb-0"
-          />
-          <p className="text-xs text-text-muted mt-4 font-medium flex items-center gap-1.5">
-            <Zap size={14} className="text-accent" />
-            Total Earned: <strong>{progress.totalXp} XP</strong>
-          </p>
-        </Card>
-        
-        <Card className="p-6 flex flex-col justify-center items-center text-center">
-          <div className="h-12 w-12 rounded-full bg-warning-light text-warning flex items-center justify-center mb-3">
-            <Target size={24} />
-          </div>
-          <span className="font-display font-bold text-3xl leading-none mb-1">{progress.totalSessionsCompleted}</span>
-          <span className="text-xs text-text-muted font-semibold uppercase tracking-wider">Sessions</span>
-        </Card>
+      {/* XP Bar — full width */}
+      <Card className="p-4 sm:p-6 mb-4 bg-gradient-to-br from-bg-secondary to-bg-tertiary/30">
+        <XPProgressBar
+          level={levelInfo.level}
+          currentXP={levelInfo.currentXP}
+          requiredXP={levelInfo.requiredXP}
+          className="mb-0"
+        />
+        <p className="text-xs text-text-muted mt-3 font-medium flex items-center gap-1">
+          <Zap size={12} className="text-accent" />
+          Total: <strong className="ml-1">{progress.totalXp} XP</strong>
+        </p>
+      </Card>
 
-        <Card className="p-6 flex flex-col justify-center items-center text-center">
-          <div className="h-12 w-12 rounded-full bg-blue-500/10 text-blue-500 flex items-center justify-center mb-3">
-            <Clock size={24} />
-          </div>
-          <span className="font-display font-bold text-3xl leading-none mb-1">{Math.round(progress.totalMinutesPracticed / 60)}h</span>
-          <span className="text-xs text-text-muted font-semibold uppercase tracking-wider">Total Time</span>
-        </Card>
+      {/* Stats row — 2 cols on mobile, 4 on sm+ */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
+        {[
+          { icon: Target, color: 'bg-amber-500/10', iconColor: 'text-amber-500', value: progress.totalSessionsCompleted, label: 'Sessions' },
+          { icon: Clock, color: 'bg-blue-500/10', iconColor: 'text-blue-500', value: `${Math.round(progress.totalMinutesPracticed / 60)}h`, label: 'Practice Time' },
+          { icon: Zap, color: 'bg-success/10', iconColor: 'text-success', value: progress.currentStreak, label: 'Day Streak' },
+          { icon: Calendar, color: 'bg-accent/10', iconColor: 'text-accent', value: progress.longestStreak, label: 'Best Streak' },
+        ].map(({ icon: Icon, color, iconColor, value, label }) => (
+          <Card key={label} className="p-3 sm:p-4 flex items-center gap-3">
+            <div className={`h-9 w-9 rounded-full ${color} flex items-center justify-center shrink-0`}>
+              <Icon size={17} className={iconColor} />
+            </div>
+            <div className="min-w-0">
+              <p className="font-display font-bold text-xl sm:text-2xl leading-none truncate">{value}</p>
+              <p className="text-[10px] sm:text-xs text-text-muted mt-0.5 leading-tight">{label}</p>
+            </div>
+          </Card>
+        ))}
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-3 mb-8">
+      <div className="grid gap-6 lg:grid-cols-3 mb-6">
         {/* Calendar */}
         <div className="lg:col-span-1">
           <StreakCalendar activeDays={activeDays} />
-          <Card className="mt-6 p-5">
-            <h3 className="font-semibold text-sm text-text-muted mb-4 uppercase tracking-wider">Streak Details</h3>
-            <div className="flex justify-between items-center mb-3 pb-3 border-b border-bg-tertiary">
-              <span className="text-text-secondary">Current Streak</span>
-              <span className="font-display font-bold text-accent text-xl">{progress.currentStreak} days</span>
-            </div>
-            <div className="flex justify-between items-center">
-              <span className="text-text-secondary">Longest Streak</span>
-              <span className="font-display font-bold text-xl">{progress.longestStreak} days</span>
-            </div>
-          </Card>
         </div>
 
-        {/* Heatmap & Recent */}
-        <div className="lg:col-span-2 space-y-6">
-          <Card className="p-6 overflow-hidden">
-            <h3 className="font-display font-semibold text-lg mb-2 flex items-center gap-2">
-              <Calendar size={18} className="text-accent" /> Contribution Activity
+        {/* Heatmap */}
+        <div className="lg:col-span-2">
+          <Card className="p-4 sm:p-6 overflow-hidden h-full">
+            <h3 className="font-display font-semibold text-base mb-3 flex items-center gap-2">
+              <Calendar size={16} className="text-accent" /> Activity Heatmap
             </h3>
             <ActivityHeatmap data={heatmapData} days={180} />
           </Card>
-
-          <Card className="p-6">
-            <h3 className="font-display font-semibold text-lg mb-6">Recent Sessions</h3>
-            {sessions.slice(0, 5).length > 0 ? (
-              <div className="space-y-4">
-                {sessions.slice(0, 5).map(s => (
-                  <div key={s.id} className="flex items-center justify-between p-3 rounded-lg bg-bg-tertiary/50">
-                    <div className="flex items-center gap-4">
-                      <div className="h-10 w-10 bg-bg-primary rounded-full flex items-center justify-center font-semibold text-xs border border-bg-tertiary">
-                        {format(new Date(s.date), 'dd')}
-                      </div>
-                      <div>
-                        <p className="font-medium">{format(new Date(s.date), 'MMMM d, yyyy')}</p>
-                        <p className="text-xs text-text-muted">{s.completedModules.length} modules completed</p>
-                      </div>
-                    </div>
-                    <div className="text-right">
-                      <p className="font-bold text-accent">+{s.xpEarned} XP</p>
-                      <p className="text-xs text-text-muted">{formatDurationWords(s.totalDurationSeconds)}</p>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <p className="text-center text-text-muted py-6">No recent sessions found.</p>
-            )}
-          </Card>
         </div>
       </div>
+
+      {/* Recent Sessions */}
+      <Card className="p-4 sm:p-6">
+        <h3 className="font-display font-semibold text-base mb-4">Recent Sessions</h3>
+        {sessions.slice(0, 5).length > 0 ? (
+          <div className="space-y-3">
+            {sessions.slice(0, 5).map(s => (
+              <div key={s.id} className="flex items-center justify-between p-3 rounded-xl bg-bg-tertiary/40 gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="h-9 w-9 bg-bg-secondary rounded-full flex items-center justify-center font-bold text-xs border border-bg-tertiary shrink-0 text-text-primary">
+                    {format(new Date(s.date), 'dd')}
+                  </div>
+                  <div className="min-w-0">
+                    <p className="font-medium text-sm truncate">{format(new Date(s.date), 'MMM d, yyyy')}</p>
+                    <p className="text-xs text-text-muted">{s.completedModules.length} modules</p>
+                  </div>
+                </div>
+                <div className="text-right shrink-0">
+                  <p className="font-bold text-sm text-accent">+{s.xpEarned} XP</p>
+                  <p className="text-xs text-text-muted">{formatDurationWords(s.totalDurationSeconds)}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p className="text-center text-text-muted py-8 text-sm">No sessions yet. Complete a practice session to see your history!</p>
+        )}
+      </Card>
     </div>
   );
 }

@@ -36,26 +36,28 @@ export function StreakCalendar({ activeDays, monthDate = new Date() }: StreakCal
       </div>
 
       {/* Days of week header */}
-      <div className="grid grid-cols-7 gap-2 mb-2 text-center text-xs font-medium text-text-muted">
+      <div className="grid grid-cols-7 mb-2">
         {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((day, i) => (
-          <div key={i}>{day}</div>
+          <div key={i} className="flex items-center justify-center text-[11px] font-semibold text-text-muted h-7">
+            {day}
+          </div>
         ))}
       </div>
 
-      {/* Calendar Grid */}
-      <div className="grid grid-cols-7 gap-2">
+      {/* Calendar Grid — each cell is exactly 36x36 to ensure perfect circles */}
+      <div className="grid grid-cols-7 gap-y-1.5">
         {leadingBlanks.map((_, i) => (
-          <div key={`blank-${i}`} className="aspect-square" />
+          <div key={`blank-${i}`} className="h-9 w-full" />
         ))}
-        
+
         {days.map((date, i) => {
           const active = isDayActive(date);
           const missed = isDayMissed(date);
           const today = isToday(date);
-          
+
           return (
-            <Tooltip 
-              key={i} 
+            <Tooltip
+              key={i}
               content={
                 <div className="text-center">
                   <p className="font-medium mb-1">{format(date, 'MMM d, yyyy')}</p>
@@ -65,18 +67,20 @@ export function StreakCalendar({ activeDays, monthDate = new Date() }: StreakCal
                 </div>
               }
             >
-              <div 
-                className={cn(
-                  'aspect-square rounded-full flex items-center justify-center text-sm font-medium transition-all duration-300',
-                  {
-                    'bg-accent text-white shadow-sm shadow-accent/30': active,
-                    'bg-danger/10 text-danger/60': missed && !today,
-                    'bg-bg-primary text-text-primary border border-bg-tertiary/50': !active && !missed && !today,
-                    'ring-2 ring-accent ring-offset-2 ring-offset-bg-secondary border-none': today && !active,
-                  }
-                )}
-              >
-                {format(date, 'd')}
+              {/* Use flex centering with explicit size for perfect circle */}
+              <div className="flex items-center justify-center h-9 w-full">
+                <div
+                  className={cn(
+                    'h-8 w-8 rounded-full flex items-center justify-center text-xs font-semibold transition-all duration-200 shrink-0',
+                    active && 'bg-accent text-white shadow-sm',
+                    missed && !today && 'bg-danger/10 text-danger/50',
+                    !active && !missed && !today && 'text-text-secondary hover:bg-bg-tertiary',
+                    today && !active && 'ring-2 ring-accent ring-offset-1 ring-offset-bg-secondary text-accent font-bold',
+                    today && active && 'bg-accent text-white ring-2 ring-accent ring-offset-1 ring-offset-bg-secondary',
+                  )}
+                >
+                  {format(date, 'd')}
+                </div>
               </div>
             </Tooltip>
           );
