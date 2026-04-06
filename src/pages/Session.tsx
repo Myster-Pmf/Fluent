@@ -18,7 +18,12 @@ export function Session() {
   const navigate = useNavigate();
   const { session, order, isComplete, nextModule } = useSessionFlow();
 
-  if (!session) return null; // loading state can be handled globally
+  if (!session) return (
+    <div className="flex flex-col items-center justify-center min-h-[60vh] gap-4">
+      <div className="w-10 h-10 rounded-full border-4 border-accent/20 border-t-accent animate-spin" />
+      <p className="text-text-muted text-sm">Starting your session…</p>
+    </div>
+  );
 
   return (
     <div className="mx-auto max-w-4xl p-6 lg:p-10">

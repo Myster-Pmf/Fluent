@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+﻿import { useState, useEffect } from 'react';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Toggle } from '@/components/ui/Toggle';
@@ -187,7 +187,7 @@ export function Settings() {
                   <div>
                     <label className="block text-sm font-medium text-text-secondary mb-1">API Key</label>
                     <input 
-                      type="password"
+                      type="password" autoComplete="new-password"
                       value={aiConfig.apiKey}
                       onChange={e => setAiConfig({ ...aiConfig, apiKey: e.target.value })}
                       placeholder="sk-..."
@@ -225,7 +225,7 @@ export function Settings() {
                   <div>
                     <label className="block text-sm font-medium text-text-secondary mb-1">Gemini API Key</label>
                     <input 
-                      type="password"
+                      type="password" autoComplete="new-password"
                       value={aiConfig.geminiApiKey}
                       onChange={e => setAiConfig({ ...aiConfig, geminiApiKey: e.target.value })}
                       placeholder="AIzaSy..."
@@ -274,10 +274,10 @@ export function Settings() {
                         {aiConfig.hintProviderType === 'gemini' ? 'Gemini API Key' : 'API Key'}
                       </label>
                       <input
-                        type="password"
+                        type="password" autoComplete="new-password"
                         value={aiConfig.hintApiKey}
                         onChange={e => setAiConfig({ ...aiConfig, hintApiKey: e.target.value })}
-                        placeholder={aiConfig.hintProviderType === 'gemini' ? 'AIzaSy… (leave blank to reuse Gemini key above)' : 'sk-… (leave blank to reuse text provider key)'}
+                        placeholder={aiConfig.hintProviderType === 'gemini' ? 'AIzaSyâ€¦ (leave blank to reuse Gemini key above)' : 'sk-â€¦ (leave blank to reuse text provider key)'}
                         className="w-full rounded-xl border border-bg-tertiary bg-bg-primary px-4 py-3 text-text-primary outline-none focus:border-accent"
                       />
                     </div>
@@ -341,3 +341,4 @@ export function Settings() {
     </div>
   );
 }
+

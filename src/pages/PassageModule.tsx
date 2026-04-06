@@ -1,6 +1,6 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { BookOpen, RefreshCw, Check, Star } from 'lucide-react';
+import { BookOpen, RefreshCw, Check, Star, Mic, ChevronLeft } from 'lucide-react';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
@@ -24,6 +24,9 @@ export function PassageModule() {
   const [isGenerating, setIsGenerating] = useState(false);
   const [ttsAudioUrl, setTtsAudioUrl] = useState<string | null>(null);
   const [isSynthesizing, setIsSynthesizing] = useState(false);
+  const [topic, setTopic] = useState('');
+  const [difficulty, setDifficulty] = useState<'beginner' | 'intermediate' | 'advanced'>('intermediate');
+  const startTime = useRef(Date.now());
 
   const { isRecording, blob: recordingBlob, durationSeconds, start: startRec, stop: stopRec, reset: resetRec } = useRecorder();
 
@@ -47,8 +50,8 @@ export function PassageModule() {
     setIsGenerating(true);
     try {
       const result = await generatePassage({
-        topic: 'A random interesting topic about culture or science', // In a real app, let user type this
-        difficulty: 'intermediate',
+        topic: topic.trim() || 'An interesting topic about culture or science',
+        difficulty,
         wordCount: 150,
       });
 
@@ -124,112 +127,126 @@ export function PassageModule() {
   };
 
   if (activePassage) {
-
     return (
-      <div className="mx-auto max-w-3xl p-6 lg:p-10">
-        <header className="mb-8 flex items-center justify-between">
-          <Button variant="ghost" onClick={() => setActivePassage(null)} className="-ml-4">
-            ← Back to Library
-          </Button>
-          <div className="flex gap-2">
+      <div className="mx-auto max-w-3xl p-4 lg:p-8">
+        <header className="mb-5 flex items-center justify-between gap-3">
+          <button onClick={() => setActivePassage(null)} className="flex items-center gap-1 text-sm text-text-muted hover:text-text-primary transition-colors shrink-0">
+            <ChevronLeft size={16} /> Library
+          </button>
+          <h2 className="font-display font-bold text-base truncate flex-1 text-center">{activePassage.title}</h2>
+          <div className="flex items-center gap-2 shrink-0">
             <Badge variant={activePassage.difficulty as any}>{activePassage.difficulty}</Badge>
             <button onClick={(e) => toggleStar(activePassage, e as any)} className="p-1 rounded hover:bg-bg-tertiary">
-              <Star size={20} className={activePassage.isStarred ? "fill-warning text-warning" : "text-text-muted"} />
+              <Star size={18} className={activePassage.isStarred ? "fill-warning text-warning" : "text-text-muted"} />
             </button>
           </div>
         </header>
 
-        <div className="grid lg:grid-cols-2 gap-8">
-          <div className="flex flex-col gap-6">
-            <Card className="p-8 text-center leading-relaxed text-lg font-medium">
-              <h2 className="font-display font-bold text-2xl mb-6">{activePassage.title}</h2>
-              <p className="text-text-primary text-justify">{activePassage.content}</p>
-              
-              <div className="mt-8 pt-6 border-t border-bg-tertiary flex flex-col items-center">
-                {!ttsAudioUrl ? (
-                  <Button variant="secondary" onClick={handleSpeak} isLoading={isSynthesizing} className="w-full">
-                    Read Aloud with AI 🎙️
-                  </Button>
-                ) : (
-                  <div className="w-full">
-                    <p className="text-sm text-text-muted mb-2 font-semibold">Native Speaker Pronunciation</p>
-                    <AudioPlayer url={ttsAudioUrl} format="wav" title="AI Voice (Puck)" />
-                  </div>
-                )}
-              </div>
-            </Card>
-          </div>
-
-          <div className="flex flex-col h-full">
-            <Card className="flex flex-col items-center justify-center p-8 bg-bg-secondary flex-1 min-h-[300px]">
-              {!recordingUrl ? (
-                <>
-                  <RecordButton 
-                    isRecording={isRecording} 
-                    onClick={isRecording ? stopRec : startRec} 
-                  />
-                  <p className="mt-4 text-sm text-text-muted">
-                    {isRecording ? "Recording... read the passage aloud" : "Tap to record your recitation"}
-                  </p>
-                </>
+        <div className="flex flex-col lg:grid lg:grid-cols-2 gap-5">
+          {/* Passage text */}
+          <Card className="p-5 sm:p-8">
+            <p className="text-text-primary leading-relaxed text-base">{activePassage.content}</p>
+            <div className="mt-6 pt-5 border-t border-bg-tertiary">
+              {!ttsAudioUrl ? (
+                <Button variant="secondary" onClick={handleSpeak} isLoading={isSynthesizing} className="w-full">
+                  🎙️ Listen to AI Pronunciation
+                </Button>
               ) : (
-                <div className="w-full space-y-6">
-                  <PlaybackBar url={recordingUrl} onRerecord={resetRec} />
-                  <div className="flex justify-end mt-auto pt-6">
-                    <Button onClick={handleComplete}>
-                      Complete Practice <Check size={16} className="ml-2" />
-                    </Button>
-                  </div>
+                <div>
+                  <p className="text-xs text-text-muted mb-2 font-semibold uppercase tracking-wider">Native Speaker</p>
+                  <AudioPlayer url={ttsAudioUrl} format="wav" title="AI Voice" />
                 </div>
               )}
-            </Card>
-          </div>
+            </div>
+          </Card>
+
+          {/* Recording */}
+          <Card className="flex flex-col items-center justify-center p-6 bg-bg-secondary min-h-[220px]">
+            {!recordingUrl ? (
+              <>
+                <RecordButton isRecording={isRecording} onClick={isRecording ? stopRec : startRec} />
+                <p className="mt-4 text-sm text-text-muted text-center">
+                  {isRecording ? 'Recording… read the passage aloud' : 'Tap to record your recitation'}
+                </p>
+              </>
+            ) : (
+              <div className="w-full space-y-5">
+                <PlaybackBar url={recordingUrl} onRerecord={resetRec} />
+                <Button onClick={handleComplete} className="w-full">
+                  Complete Practice <Check size={16} className="ml-2" />
+                </Button>
+              </div>
+            )}
+          </Card>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="mx-auto max-w-5xl p-6 lg:p-10">
-      <header className="mb-10 text-center">
-        <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-emerald-500/10 text-emerald-500 shadow-sm">
-          <BookOpen size={32} />
+    <div className="mx-auto max-w-5xl p-4 lg:p-8">
+      <header className="mb-8 text-center">
+        <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-500/10 text-emerald-500">
+          <BookOpen size={28} />
         </div>
-        <h1 className="font-display text-3xl font-bold tracking-tight text-text-primary">
+        <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-text-primary">
           Passage Recitation
         </h1>
-        <p className="mt-2 text-text-muted flex justify-center items-center gap-2">
-          Read aloud to improve pronunciation and flow.
-          <Button variant="outline" size="sm" onClick={handleGenerate} isLoading={isGenerating}>
-            <RefreshCw size={14} className={`mr-2 ${isGenerating ? 'animate-spin' : ''}`} />
-            Generate New
+        <p className="mt-1 text-text-muted text-sm">Read aloud to improve pronunciation and flow.</p>
+
+        {/* Generate controls */}
+        <div className="mt-5 flex flex-col sm:flex-row gap-2 max-w-lg mx-auto">
+          <input
+            type="text"
+            value={topic}
+            onChange={e => setTopic(e.target.value)}
+            placeholder="Topic (e.g. space, cooking, travel…)"
+            className="flex-1 rounded-xl border border-bg-tertiary bg-bg-secondary px-4 py-2.5 text-sm text-text-primary outline-none focus:border-accent"
+          />
+          <select
+            value={difficulty}
+            onChange={e => setDifficulty(e.target.value as any)}
+            className="rounded-xl border border-bg-tertiary bg-bg-secondary px-4 py-2.5 text-sm text-text-primary outline-none focus:border-accent"
+          >
+            <option value="beginner">Beginner</option>
+            <option value="intermediate">Intermediate</option>
+            <option value="advanced">Advanced</option>
+          </select>
+          <Button variant="secondary" size="sm" onClick={handleGenerate} isLoading={isGenerating}>
+            <RefreshCw size={14} className="mr-1.5" /> Generate
           </Button>
-        </p>
+        </div>
       </header>
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {passages.map(passage => (
-          <Card 
-            key={passage.id} 
-            className="flex flex-col p-5 hover:border-accent cursor-pointer group h-56"
-            onClick={() => setActivePassage(passage)}
-          >
-            <div className="flex justify-between items-start mb-3">
-              <Badge variant={passage.difficulty as any}>{passage.difficulty}</Badge>
-              <button onClick={(e) => toggleStar(passage, e)} className="z-10">
-                <Star size={18} className={passage.isStarred ? "fill-warning text-warning" : "text-text-muted hover:text-warning transition-colors"} />
-              </button>
-            </div>
-            <h3 className="font-display font-semibold text-lg line-clamp-2 mb-2">{passage.title}</h3>
-            <p className="text-sm text-text-muted line-clamp-3 mb-auto">{passage.content}</p>
-            
-            <div className="mt-4 pt-3 border-t border-bg-tertiary flex justify-between text-xs font-semibold text-text-secondary">
-              <span>{passage.wordCount} words</span>
-              <span>Practiced {passage.doneCount}x</span>
-            </div>
-          </Card>
-        ))}
-      </div>
+      {passages.length === 0 ? (
+        <div className="text-center py-16 text-text-muted">
+          <BookOpen size={40} className="mx-auto mb-4 opacity-40" />
+          <p>No passages yet. Generate one above to get started!</p>
+        </div>
+      ) : (
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {passages.map(passage => (
+            <Card
+              key={passage.id}
+              className="flex flex-col p-4 sm:p-5 hover:border-accent cursor-pointer group"
+              onClick={() => { setActivePassage(passage); setTtsAudioUrl(null); resetRec(); }}
+            >
+              <div className="flex justify-between items-start mb-3">
+                <Badge variant={passage.difficulty as any}>{passage.difficulty}</Badge>
+                <button onClick={(e) => toggleStar(passage, e)} className="z-10 p-0.5">
+                  <Star size={16} className={passage.isStarred ? "fill-warning text-warning" : "text-text-muted hover:text-warning transition-colors"} />
+                </button>
+              </div>
+              <h3 className="font-display font-semibold text-base line-clamp-2 mb-1.5 group-hover:text-accent transition-colors">{passage.title}</h3>
+              <p className="text-sm text-text-muted line-clamp-3 mb-auto">{passage.content}</p>
+              <div className="mt-3 pt-3 border-t border-bg-tertiary flex justify-between text-xs font-medium text-text-secondary">
+                <span>{passage.wordCount} words</span>
+                <span className="flex items-center gap-1"><Mic size={10} /> {passage.doneCount}x</span>
+              </div>
+            </Card>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

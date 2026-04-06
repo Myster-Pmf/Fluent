@@ -23,7 +23,7 @@ export function AppShell() {
       <Sidebar />
       <div className="flex flex-1 flex-col overflow-hidden relative">
         <TopBar />
-        <main className="flex-1 overflow-y-auto pb-24 lg:pb-0 custom-scrollbar scroll-smooth">
+        <main className="flex-1 overflow-y-auto pb-[72px] lg:pb-0 custom-scrollbar scroll-smooth">
           <Outlet />
         </main>
         <MobileNav />

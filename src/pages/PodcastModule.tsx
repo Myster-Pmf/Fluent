@@ -1,6 +1,6 @@
-import { useState, useEffect } from 'react';
+﻿import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Headphones, Upload, Play, Check } from 'lucide-react';
+import { Headphones, Upload, Play, Check, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useDropzone } from 'react-dropzone';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
@@ -39,7 +39,7 @@ export function PodcastModule() {
     setPodcasts(list);
   };
 
-  // Create stable blob URL for the current chunk — revoked on chunk change or unmount
+  // Create stable blob URL for the current chunk â€” revoked on chunk change or unmount
   useEffect(() => {
     const chunk = chunks[currentChunkIndex];
     if (!chunk?.blob) {
@@ -107,60 +107,75 @@ export function PodcastModule() {
   };
 
   if (selectedPodcast && chunks.length > 0) {
-    if (!audioUrl) return null; // Wait for blob URL to be ready
+    const isLast = currentChunkIndex === chunks.length - 1;
+    const completedCount = chunks.filter(c => c.isCompleted).length;
 
     return (
-      <div className="mx-auto max-w-3xl p-6 lg:p-10">
-        <header className="mb-8">
-          <Button variant="ghost" onClick={() => setSelectedPodcast(null)} className="mb-4 -ml-4">
-            ← Back to Podcasts
-          </Button>
-          <div className="flex items-center justify-between">
-            <h1 className="font-display text-2xl font-bold tracking-tight">{selectedPodcast.name}</h1>
-            <Badge variant="accent">Chunk {currentChunkIndex + 1} of {chunks.length}</Badge>
+      <div className="mx-auto max-w-3xl p-4 lg:p-8">
+        {/* Header */}
+        <header className="mb-5">
+          <div className="flex items-center justify-between mb-3">
+            <button
+              onClick={() => { setSelectedPodcast(null); resetRec(); }}
+              className="flex items-center gap-1 text-sm text-text-muted hover:text-text-primary transition-colors"
+            >
+              <ChevronLeft size={16} /> Library
+            </button>
+            <h1 className="font-display text-base font-bold truncate flex-1 text-center mx-4">{selectedPodcast.name}</h1>
+            <Badge variant="accent">
+              {currentChunkIndex + 1} / {chunks.length}
+            </Badge>
           </div>
-          <div className="mt-4 flex gap-1 h-2 w-full bg-bg-tertiary rounded-full overflow-hidden">
-            {chunks.map((c, i) => (
-              <div 
-                key={c.id} 
-                className={`h-full flex-1 ${i < currentChunkIndex ? 'bg-success' : i === currentChunkIndex ? 'bg-accent' : 'bg-transparent'}`} 
-              />
-            ))}
+          {/* Progress bar */}
+          <div className="h-2 bg-bg-tertiary rounded-full overflow-hidden">
+            <div
+              className="h-full bg-accent transition-all duration-500 rounded-full"
+              style={{ width: `${((completedCount) / chunks.length) * 100}%` }}
+            />
           </div>
+          <p className="text-xs text-text-muted mt-1">{completedCount} of {chunks.length} segments completed</p>
         </header>
 
-        <div className="space-y-8">
-          <section>
-            <h2 className="text-sm uppercase tracking-wider font-semibold text-text-muted mb-4">1. Listen</h2>
-            <AudioPlayer url={audioUrl} format="wav" title={`Segment ${currentChunkIndex + 1}`} />
-          </section>
+        {/* Loading state */}
+        {!audioUrl ? (
+          <Card className="flex flex-col items-center justify-center p-12 gap-4">
+            <div className="w-12 h-12 rounded-full border-4 border-accent/20 border-t-accent animate-spin" />
+            <p className="text-sm text-text-muted">Loading segmentâ€¦</p>
+          </Card>
+        ) : (
+          <div className="space-y-5">
+            {/* Listen section */}
+            <Card className="p-5">
+              <div className="flex items-center justify-between mb-3">
+                <h2 className="text-xs uppercase tracking-widest font-bold text-text-muted">Step 1 â€” Listen</h2>
+                <span className="text-xs text-text-muted">Segment {currentChunkIndex + 1}</span>
+              </div>
+              <AudioPlayer url={audioUrl} format="wav" title={`Segment ${currentChunkIndex + 1}`} />
+            </Card>
 
-          <section>
-            <h2 className="text-sm uppercase tracking-wider font-semibold text-text-muted mb-4">2. Record Shadowing</h2>
-            <Card className="flex flex-col items-center justify-center p-8">
-              {!recordingUrl ? (
-                <>
-                  <RecordButton 
-                    isRecording={isRecording} 
-                    onClick={isRecording ? stopRec : startRec} 
-                  />
-                  <p className="mt-4 text-sm text-text-muted">
-                    {isRecording ? "Recording... tap to stop" : "Tap to record yourself repeating"}
-                  </p>
-                </>
-              ) : (
-                <div className="w-full space-y-6">
-                  <PlaybackBar url={recordingUrl} onRerecord={resetRec} />
-                  <div className="flex justify-end">
-                    <Button onClick={handleChunkComplete} className="w-full sm:w-auto">
-                      Continue to Next <Check size={16} className="ml-2" />
+            {/* Shadow section */}
+            <Card className="p-5">
+              <h2 className="text-xs uppercase tracking-widest font-bold text-text-muted mb-4">Step 2 â€” Shadow</h2>
+              <div className="flex flex-col items-center">
+                {!recordingUrl ? (
+                  <>
+                    <RecordButton isRecording={isRecording} onClick={isRecording ? stopRec : startRec} />
+                    <p className="mt-3 text-sm text-text-muted text-center">
+                      {isRecording ? 'Recordingâ€¦ tap to stop' : 'Tap to record yourself repeating the segment'}
+                    </p>
+                  </>
+                ) : (
+                  <div className="w-full space-y-4">
+                    <PlaybackBar url={recordingUrl} onRerecord={resetRec} />
+                    <Button onClick={handleChunkComplete} className="w-full">
+                      {isLast ? <>Finish <Check size={16} className="ml-2" /></> : <>Next Segment <ChevronRight size={16} className="ml-2" /></>}
                     </Button>
                   </div>
-                </div>
-              )}
+                )}
+              </div>
             </Card>
-          </section>
-        </div>
+          </div>
+        )}
       </div>
     );
   }
@@ -216,7 +231,7 @@ export function PodcastModule() {
                 </div>
                 <div className="flex-1 overflow-hidden">
                   <h3 className="font-semibold truncate">{podcast.name}</h3>
-                  <p className="text-xs text-text-muted">{podcast.totalChunks} chunks • ~{podcast.chunkDurationMinutes} min each</p>
+                  <p className="text-xs text-text-muted">{podcast.totalChunks} chunks â€¢ ~{podcast.chunkDurationMinutes} min each</p>
                 </div>
               </Card>
             ))}
@@ -226,3 +241,4 @@ export function PodcastModule() {
     </div>
   );
 }
+
