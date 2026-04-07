@@ -2,7 +2,7 @@
  * Cloud DB client — thin wrapper around REST API calls to the Hono server.
  * Mirrors the interface from local.ts so dataService.ts can swap between them.
  */
-import { getAPIURL } from '@/lib/config';
+import { getAPIURL, getGlobalLeaderboardAPIURL } from '@/lib/config';
 import type {
   DailySession,
   Recording,
@@ -18,7 +18,8 @@ import type {
 
 // ─── HTTP Helper ──────────────────────────────────────────────────────────────
 
-async function apiRequest<T>(
+async function apiRequestWithBase<T>(
+  baseURL: string,
   path: string,
   options?: RequestInit
 ): Promise<T> {
@@ -29,7 +30,7 @@ async function apiRequest<T>(
     ...options?.headers,
   };
 
-  const res = await fetch(`${getAPIURL()}${path}`, { ...options, headers });
+  const res = await fetch(`${baseURL}${path}`, { ...options, headers });
 
   if (!res.ok) {
     const error = await res.json().catch(() => ({ message: res.statusText }));
@@ -37,6 +38,13 @@ async function apiRequest<T>(
   }
 
   return res.json();
+}
+
+async function apiRequest<T>(
+  path: string,
+  options?: RequestInit
+): Promise<T> {
+  return apiRequestWithBase(getAPIURL(), path, options);
 }
 
 // ─── Auth ─────────────────────────────────────────────────────────────────────
@@ -196,6 +204,17 @@ export async function cloudGetLeaderboard(
 
 export async function cloudGetMyRank(period: LeaderboardPeriod): Promise<{ rank: number; entry: LeaderboardEntry }> {
   return apiRequest(`/api/leaderboard/me?period=${period}`);
+}
+
+export async function cloudGetCommunityLeaderboard(
+  period: LeaderboardPeriod,
+  page = 0,
+  limit = 20
+): Promise<LeaderboardEntry[]> {
+  return apiRequestWithBase(
+    getGlobalLeaderboardAPIURL(),
+    `/api/leaderboard?period=${period}&page=${page}&limit=${limit}`,
+  );
 }
 
 // ─── Server Config ────────────────────────────────────────────────────────────

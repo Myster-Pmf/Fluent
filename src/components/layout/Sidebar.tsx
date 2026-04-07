@@ -109,7 +109,7 @@ export function Sidebar() {
           {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
         </button>
         
-        {(mode === 'local' || user?.role === 'admin') && (
+        {mode === 'cloud' && user?.role === 'admin' && (
           <Link 
             to="/admin"
             className="flex h-9 w-9 items-center justify-center rounded-full bg-danger/10 text-danger hover:bg-danger/20 transition-colors"

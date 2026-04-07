@@ -4,8 +4,12 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "tsc -b && vite build",
+    "dev": "vite --mode local-app",
+    "dev:local": "vite --mode local-app",
+    "dev:cloud": "vite --mode cloud-app",
+    "build": "tsc -b && vite build --mode local-app",
+    "build:local": "tsc -b && vite build --mode local-app",
+    "build:cloud": "tsc -b && vite build --mode cloud-app",
     "lint": "eslint .",
     "preview": "vite preview"
   },

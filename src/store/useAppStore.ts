@@ -9,32 +9,28 @@ interface AppState {
   isOnboarded: boolean;
   serverConfig: ServerConfig | null;
 
-  setMode: (mode: AppMode) => void;
   setTheme: (theme: Theme) => void;
   setUser: (user: User | null) => void;
   markOnboarded: () => void;
   setServerConfig: (config: ServerConfig | null) => void;
 }
 
+const appMode = getAppMode();
+
 export const useAppStore = create<AppState>((set) => ({
-  mode: getAppMode(),
+  mode: appMode,
   theme: (localStorage.getItem('fluent_theme') as Theme) || 'system',
   user: localStorage.getItem('fluent_name')
-    ? { 
-        id: localStorage.getItem('fluent_mode') === 'cloud' ? 'cloud-pending' : 'local', 
-        displayName: localStorage.getItem('fluent_name')!, 
-        role: (localStorage.getItem('fluent_role') as 'user' | 'admin') || 'user', 
-        createdAt: new Date() 
+    ? {
+        id: appMode === 'cloud' ? 'cloud-pending' : 'local',
+        displayName: localStorage.getItem('fluent_name')!,
+        role: (localStorage.getItem('fluent_role') as 'user' | 'admin') || 'user',
+        createdAt: new Date(),
       }
     : null,
   isOnboarded: localStorage.getItem('fluent_onboarded') === 'true',
   serverConfig: null,
 
-  setMode: (mode) => {
-    localStorage.setItem('fluent_mode', mode);
-    set({ mode });
-  },
-  
   setTheme: (theme) => {
     localStorage.setItem('fluent_theme', theme);
     set({ theme });

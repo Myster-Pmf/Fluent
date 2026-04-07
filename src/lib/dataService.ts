@@ -210,8 +210,12 @@ export const dataService = {
   // ─── Leaderboard ──────────────────────────────────────────────────────────
 
   async getLeaderboard(period: LeaderboardPeriod, page = 0): Promise<LeaderboardEntry[]> {
-    if (!isCloud()) return []; // Local mode: no leaderboard data
+    if (!isCloud()) return [];
     return cloudDB.cloudGetLeaderboard(period, page);
+  },
+
+  async getCommunityLeaderboard(period: LeaderboardPeriod, page = 0): Promise<LeaderboardEntry[]> {
+    return cloudDB.cloudGetCommunityLeaderboard(period, page);
   },
 
   async getMyRank(period: LeaderboardPeriod): Promise<{ rank: number; entry: LeaderboardEntry } | null> {

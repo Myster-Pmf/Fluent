@@ -21,18 +21,19 @@ export interface AIConfig {
 export type AppMode = 'local' | 'cloud';
 
 export function getAppMode(): AppMode {
-  // Always query localStorage first; this allows the user to switch modes locally
-  const storedMode = localStorage.getItem('fluent_mode') as AppMode | null;
-  if (storedMode === 'local' || storedMode === 'cloud') {
-    return storedMode;
-  }
-  
-  // Fallback to environment variable
-  return (import.meta.env.VITE_APP_MODE as AppMode) || 'local';
+  return import.meta.env.VITE_APP_MODE === 'cloud' ? 'cloud' : 'local';
 }
 
 export function getAPIURL(): string {
   return import.meta.env.VITE_API_BASE_URL || 'http://localhost:8787';
+}
+
+export function getGlobalLeaderboardAPIURL(): string {
+  return (
+    import.meta.env.VITE_GLOBAL_LEADERBOARD_API_BASE_URL ||
+    import.meta.env.VITE_OFFICIAL_APP_API_BASE_URL ||
+    getAPIURL()
+  );
 }
 
 export function getAIConfig(): AIConfig {
@@ -51,22 +52,22 @@ export function getAIConfig(): AIConfig {
       hintBaseURL: localStorage.getItem('fluent_hint_base_url') || 'https://openrouter.ai/api/v1',
       hintModel: localStorage.getItem('fluent_hint_model') || '',
     };
-  } else {
-    // Production: config injected from server on app load
-    // Keys never leave the server — only non-sensitive fields returned
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const w = window as any;
-    return (w.__FLUENT_SERVER_CONFIG__ as AIConfig) || {
-      baseURL: '',
-      apiKey: '',
-      model: '',
-      geminiApiKey: '',
-      geminiLiveModel: '',
-      hintEnabled: false,
-      hintProviderType: 'openai',
-      hintApiKey: '',
-      hintBaseURL: '',
-      hintModel: '',
-    };
   }
+
+  const windowWithConfig = window as Window & {
+    __FLUENT_SERVER_CONFIG__?: AIConfig;
+  };
+
+  return windowWithConfig.__FLUENT_SERVER_CONFIG__ || {
+    baseURL: '',
+    apiKey: '',
+    model: '',
+    geminiApiKey: '',
+    geminiLiveModel: '',
+    hintEnabled: false,
+    hintProviderType: 'openai',
+    hintApiKey: '',
+    hintBaseURL: '',
+    hintModel: '',
+  };
 }

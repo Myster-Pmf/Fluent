@@ -1,50 +1,49 @@
-import { useState } from 'react';
+import { useState, type ComponentType } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Check, Mic, Globe, Server, Shield, ArrowRight } from 'lucide-react';
+import { ArrowRight, Check, Globe, Mic, Server, KeyRound } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { useAppStore } from '@/store/useAppStore';
-import { dataService } from '@/lib/dataService';
 
 export function Onboarding() {
   const navigate = useNavigate();
-  const { setMode, markOnboarded } = useAppStore();
-  
+  const { markOnboarded, setUser, mode } = useAppStore();
+
   const [step, setStep] = useState(1);
   const [displayName, setDisplayName] = useState('');
-  const [selectedMode, setSelectedMode] = useState<'local' | 'cloud' | null>(null);
 
   const handleNext = async () => {
     if (step === 1) {
       setStep(2);
-    } else if (step === 2 && displayName.trim().length > 0) {
+      return;
+    }
+
+    if (step === 2) {
+      if (!displayName.trim()) return;
       localStorage.setItem('fluent_name', displayName.trim());
       setStep(3);
-    } else if (step === 3 && selectedMode) {
-      setMode(selectedMode);
-      
-      // Always set user with the display name they entered
-      const name = displayName.trim() || localStorage.getItem('fluent_name') || 'User';
-      localStorage.setItem('fluent_name', name);
-      useAppStore.getState().setUser({ 
-        id: selectedMode === 'cloud' ? 'cloud-pending' : 'local', 
-        displayName: name, 
-        role: 'user', 
-        createdAt: new Date() 
-      });
-
-      markOnboarded();
-      navigate('/');
+      return;
     }
+
+    const name = displayName.trim() || localStorage.getItem('fluent_name') || 'User';
+    localStorage.setItem('fluent_name', name);
+    setUser({
+      id: mode === 'cloud' ? 'cloud-pending' : 'local',
+      displayName: name,
+      role: 'user',
+      createdAt: new Date(),
+    });
+    markOnboarded();
+    navigate('/');
   };
 
   return (
     <div className="flex min-h-screen w-full flex-col items-center justify-center bg-bg-secondary p-4">
-      <div className="absolute inset-0 bg-grid-pattern opacity-[0.03] pointer-events-none" />
-      
-      <motion.div 
-        className="w-full max-w-xl relative z-10"
+      <div className="pointer-events-none absolute inset-0 bg-grid-pattern opacity-[0.03]" />
+
+      <motion.div
+        className="relative z-10 w-full max-w-xl"
         initial={false}
         animate={{ height: 'auto' }}
       >
@@ -56,7 +55,7 @@ export function Onboarding() {
           >
             <Mic size={32} />
           </motion.div>
-          <motion.h1 
+          <motion.h1
             initial={{ y: 20, opacity: 0 }}
             animate={{ y: 0, opacity: 1 }}
             transition={{ delay: 0.1 }}
@@ -64,7 +63,7 @@ export function Onboarding() {
           >
             Welcome to Fluent
           </motion.h1>
-          <motion.p 
+          <motion.p
             initial={{ y: 20, opacity: 0 }}
             animate={{ y: 0, opacity: 1 }}
             transition={{ delay: 0.2 }}
@@ -74,7 +73,7 @@ export function Onboarding() {
           </motion.p>
         </div>
 
-        <div className="relative overflow-hidden rounded-3xl bg-bg-primary shadow-xl border border-bg-tertiary">
+        <div className="relative overflow-hidden rounded-3xl border border-bg-tertiary bg-bg-primary shadow-xl">
           <AnimatePresence mode="wait">
             {step === 1 ? (
               <motion.div
@@ -86,17 +85,17 @@ export function Onboarding() {
               >
                 <h2 className="mb-6 font-display text-2xl font-semibold">How it works</h2>
                 <div className="space-y-6">
-                  <Feature 
+                  <Feature
                     icon={Mic}
                     title="Speak naturally"
                     desc="Practice with realistic AI conversations and guided shadowing."
                   />
-                  <Feature 
+                  <Feature
                     icon={Check}
                     title="Get feedback"
                     desc="Receive instant corrections on pronunciation, grammar, and fluency."
                   />
-                  <Feature 
+                  <Feature
                     icon={Globe}
                     title="Build confidence"
                     desc="Gain the skills to communicate effectively in real-world scenarios."
@@ -118,18 +117,18 @@ export function Onboarding() {
               >
                 <div className="mb-6">
                   <h2 className="font-display text-2xl font-semibold">What should we call you?</h2>
-                  <p className="mt-2 text-text-muted">This display name will be used on the leaderboard.</p>
+                  <p className="mt-2 text-text-muted">This display name will be used across your app and on any shared leaderboard views.</p>
                 </div>
 
                 <div className="space-y-4 py-4">
-                   <input 
-                      type="text" 
-                      placeholder="Your name or nickname"
-                      value={displayName}
-                      onChange={(e) => setDisplayName(e.target.value)}
-                      className="w-full rounded-xl border border-bg-tertiary bg-bg-secondary px-4 py-3 text-text-primary focus:border-accent focus:ring-1 focus:ring-accent outline-none transition-all"
-                      onKeyDown={(e) => e.key === 'Enter' && displayName.trim() && handleNext()}
-                   />
+                  <input
+                    type="text"
+                    placeholder="Your name or nickname"
+                    value={displayName}
+                    onChange={(e) => setDisplayName(e.target.value)}
+                    className="w-full rounded-xl border border-bg-tertiary bg-bg-secondary px-4 py-3 text-text-primary outline-none transition-all focus:border-accent focus:ring-1 focus:ring-accent"
+                    onKeyDown={(e) => e.key === 'Enter' && displayName.trim() && void handleNext()}
+                  />
                 </div>
 
                 <div className="mt-10 flex justify-between">
@@ -150,65 +149,49 @@ export function Onboarding() {
                 className="p-8 sm:p-10"
               >
                 <div className="mb-6">
-                  <h2 className="font-display text-2xl font-semibold">Choose your setup</h2>
-                  <p className="mt-2 text-text-muted">Select how you want Fluent to process data</p>
+                  <h2 className="font-display text-2xl font-semibold">You’re set up</h2>
+                  <p className="mt-2 text-text-muted">
+                    This build runs in <strong>{mode === 'local' ? 'Local' : 'Cloud'}</strong> mode. Deployment decides the mode now, so users don’t need to choose it during onboarding.
+                  </p>
                 </div>
 
                 <div className="space-y-4">
-                  <button
-                    onClick={() => setSelectedMode('local')}
-                    className="w-full text-left focus:outline-none"
-                  >
-                    <Card variant={selectedMode === 'local' ? 'active' : 'standard'} className="transition-all hover:border-accent/50 cursor-pointer">
-                      <div className="flex items-start gap-4">
-                        <div className="rounded-full bg-accent-light p-3 text-accent mt-1">
-                          <Shield size={24} />
+                  {mode === 'local' ? (
+                    <Card className="border-accent/10 bg-accent/5 p-5">
+                      <div className="flex items-start gap-3">
+                        <div className="mt-0.5 rounded-xl bg-accent/10 p-2 text-accent">
+                          <KeyRound size={18} />
                         </div>
                         <div>
-                          <h3 className="font-semibold text-lg text-text-primary">Local Mode</h3>
-                          <p className="mt-1 text-sm text-text-muted">
-                            Bring your own API keys. Data stays in your browser's IndexedDB. Recommended for developers.
+                          <h3 className="font-semibold text-text-primary">Local build</h3>
+                          <p className="mt-1 text-sm leading-relaxed text-text-muted">
+                            Your progress stays in this browser. If you want AI features, add your own API keys later in Settings.
                           </p>
                         </div>
-                        {selectedMode === 'local' && (
-                          <div className="ml-auto flex h-6 w-6 items-center justify-center rounded-full bg-accent text-white shrink-0 mt-1">
-                            <Check size={14} />
-                          </div>
-                        )}
                       </div>
                     </Card>
-                  </button>
-
-                  <button
-                    onClick={() => setSelectedMode('cloud')}
-                    className="w-full text-left focus:outline-none"
-                  >
-                    <Card variant={selectedMode === 'cloud' ? 'active' : 'standard'} className="transition-all hover:border-accent/50 cursor-pointer">
-                      <div className="flex items-start gap-4">
-                        <div className="rounded-full bg-accent-light p-3 text-accent mt-1">
-                          <Server size={24} />
+                  ) : (
+                    <Card className="border-success/10 bg-success/5 p-5">
+                      <div className="flex items-start gap-3">
+                        <div className="mt-0.5 rounded-xl bg-success/10 p-2 text-success">
+                          <Server size={18} />
                         </div>
                         <div>
-                          <h3 className="font-semibold text-lg text-text-primary">Cloud Mode <span className="text-xs ml-2 bg-success text-white px-2 py-0.5 rounded-full">Recommended</span></h3>
-                          <p className="mt-1 text-sm text-text-muted">
-                            Sync across devices. Uses our backend to proxy AI requests. No API keys needed.
+                          <h3 className="font-semibold text-text-primary">Cloud build</h3>
+                          <p className="mt-1 text-sm leading-relaxed text-text-muted">
+                            Your data syncs through the cloud backend, and shared features like the leaderboard work out of the box.
                           </p>
                         </div>
-                        {selectedMode === 'cloud' && (
-                          <div className="ml-auto flex h-6 w-6 items-center justify-center rounded-full bg-accent text-white shrink-0 mt-1">
-                            <Check size={14} />
-                          </div>
-                        )}
                       </div>
                     </Card>
-                  </button>
+                  )}
                 </div>
 
                 <div className="mt-10 flex justify-between">
                   <Button variant="ghost" onClick={() => setStep(2)}>
                     Back
                   </Button>
-                  <Button size="lg" onClick={handleNext} disabled={!selectedMode}>
+                  <Button size="lg" onClick={handleNext}>
                     Get Started <ArrowRight size={18} className="ml-2" />
                   </Button>
                 </div>
@@ -221,15 +204,15 @@ export function Onboarding() {
   );
 }
 
-function Feature({ icon: Icon, title, desc }: { icon: any, title: string, desc: string }) {
+function Feature({ icon: Icon, title, desc }: { icon: ComponentType<{ size?: number }>; title: string; desc: string }) {
   return (
-    <div className="flex gap-4">
-      <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-bg-secondary text-accent border border-bg-tertiary">
+    <div className="flex items-start gap-4">
+      <div className="mt-1 rounded-full bg-accent-light p-3 text-accent">
         <Icon size={24} />
       </div>
       <div>
-        <h3 className="font-semibold text-text-primary text-lg">{title}</h3>
-        <p className="text-text-muted">{desc}</p>
+        <h3 className="font-semibold text-lg text-text-primary">{title}</h3>
+        <p className="mt-1 text-sm text-text-muted">{desc}</p>
       </div>
     </div>
   );
