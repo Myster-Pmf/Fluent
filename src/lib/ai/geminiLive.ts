@@ -44,8 +44,6 @@ export class GeminiLiveSession {
       const mode = getAppMode();
       const config = getAIConfig();
 
-      console.log('[GeminiLive] connect() mode=', mode, 'model=', config.geminiLiveModel, 'hasKey=', !!config.geminiApiKey);
-
       if (mode === 'local') {
         if (!config.geminiApiKey) {
           throw new Error('Gemini API key not configured. Go to Settings → AI Configuration.');
@@ -113,7 +111,8 @@ export class GeminiLiveSession {
       this.scenario.aiRole,
       this.scenario.userRole,
       this.scenario.context,
-      this.scenario.difficulty
+      this.scenario.difficulty,
+      this.scenario.goal ?? 'Practice natural English conversation'
     );
 
     // live.connect() resolves with the Session once WS is open
@@ -135,7 +134,6 @@ export class GeminiLiveSession {
       },
       callbacks: {
         onopen: () => {
-          console.log('[GeminiLive] WebSocket opened');
           this.isSessionReady = true;
           this.callbacks.onStatusChange('listening');
         },
@@ -162,12 +160,26 @@ export class GeminiLiveSession {
       },
     });
 
-    console.log('[GeminiLive] Session obtained, starting mic...');
     this.isSessionReady = true;
     this.callbacks.onStatusChange('listening');
 
     // Start mic AFTER session is established
     await this.startMicWorklet();
+
+    // Send a tiny silent PCM buffer to trigger Gemini to speak first.
+    // This works because the system prompt says "Start speaking now."
+    // We use sendRealtimeInput with 100ms of silence (16000 * 0.1 * 2 bytes = 3200 bytes)
+    setTimeout(() => {
+      if (!this.isEnded && this.session && this.isSessionReady) {
+        try {
+          const silentPcm = new Int16Array(1600); // 100ms of silence @ 16kHz
+          const base64 = this.arrayBufferToBase64(silentPcm.buffer as ArrayBuffer);
+          this.session.sendRealtimeInput({
+            audio: { data: base64, mimeType: 'audio/pcm;rate=16000' },
+          });
+        } catch { /* ignore */ }
+      }
+    }, 500);
   }
 
   // ─── Proxy Connection (cloud mode) ─────────────────────────────────────────
@@ -268,13 +280,13 @@ export class GeminiLiveSession {
   private handleMessage(msg: any): void {
     if (!msg || this.isEnded) return;
 
-    console.log('[GeminiLive] msg keys:', Object.keys(msg.serverContent || {}), JSON.stringify(msg).slice(0, 200));
+    const sc = msg.serverContent;
+    if (!sc) return;
 
-    if (msg.serverContent?.modelTurn?.parts) {
-      const parts = msg.serverContent.modelTurn.parts;
-
-      for (const part of parts) {
-        // AI audio chunk (PCM16 @ 24kHz, base64)
+    // ── AI audio + text parts ────────────────────────────────────────────────
+    if (sc.modelTurn?.parts) {
+      for (const part of sc.modelTurn.parts) {
+        // Audio chunk (PCM16 @ 24kHz)
         if (part.inlineData?.data) {
           const audioBytes = Uint8Array.from(atob(part.inlineData.data), c => c.charCodeAt(0));
           const samples = new Float32Array(audioBytes.length / 2);
@@ -286,8 +298,7 @@ export class GeminiLiveSession {
           this.playAudioChunk(samples);
           this.callbacks.onAudioData(samples);
         }
-
-        // AI text (streaming chunks — available if TEXT modality enabled)
+        // Inline text (only if TEXT modality enabled — not used in audio-only mode)
         if (part.text) {
           this.aiTextBuffer += part.text;
           this.callbacks.onTranscript(this.aiTextBuffer, 'ai');
@@ -295,8 +306,15 @@ export class GeminiLiveSession {
       }
     }
 
-    // AI turn complete
-    if (msg.serverContent?.turnComplete) {
+    // ── Output transcription (separate from modelTurn — don't double-count) ──
+    // Only use outputTranscription if modelTurn had NO text parts
+    if (sc.outputTranscription?.text && !sc.modelTurn?.parts?.some((p: any) => p.text)) {
+      this.aiTextBuffer += sc.outputTranscription.text;
+      this.callbacks.onTranscript(this.aiTextBuffer, 'ai');
+    }
+
+    // ── Turn complete ────────────────────────────────────────────────────────
+    if (sc.turnComplete) {
       if (this.aiTextBuffer.trim()) {
         this.messages.push({
           id: generateId(),
@@ -304,16 +322,14 @@ export class GeminiLiveSession {
           text: this.aiTextBuffer.trim(),
           timestamp: new Date(),
         });
-        this.aiTextBuffer = '';
-      } else {
-        this.aiTextBuffer = '';
       }
+      this.aiTextBuffer = '';
       if (!this.isEnded) this.callbacks.onStatusChange('listening');
     }
 
-    // User speech transcription (available if inputAudioTranscription enabled)
-    if (msg.serverContent?.inputTranscription?.text) {
-      const userText = msg.serverContent.inputTranscription.text.trim();
+    // ── User speech transcription ────────────────────────────────────────────
+    if (sc.inputTranscription?.text) {
+      const userText = sc.inputTranscription.text.trim();
       if (userText) {
         this.messages.push({
           id: generateId(),
@@ -323,13 +339,6 @@ export class GeminiLiveSession {
         });
         this.callbacks.onTranscript(userText, 'user');
       }
-    }
-
-    // Output transcription — streamed word by word, accumulate
-    if (msg.serverContent?.outputTranscription?.text) {
-      const chunk = msg.serverContent.outputTranscription.text;
-      this.aiTextBuffer += chunk;
-      this.callbacks.onTranscript(this.aiTextBuffer, 'ai');
     }
   }
 

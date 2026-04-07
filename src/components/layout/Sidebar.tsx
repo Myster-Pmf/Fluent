@@ -29,7 +29,7 @@ export function Sidebar() {
     ]},
     { section: 'Modules', items: [
       { name: 'Podcast', icon: Headphones, path: '/podcast' },
-      { name: 'Passages', icon: BookOpen, path: '/passages' },
+      { name: 'Passages', icon: BookOpen, path: '/passage' },
       { name: 'Phrases', icon: MessageCircle, path: '/phrases' },
       { name: 'Roleplay', icon: Zap, path: '/roleplay' },
     ]},
