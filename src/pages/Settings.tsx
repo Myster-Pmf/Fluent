@@ -7,7 +7,7 @@ import { dataService } from '@/lib/dataService';
 import type { AppSettings } from '@/types';
 import { toast } from 'sonner';
 import { getAIConfig } from '@/lib/config';
-import { LogOut, User, Palette, Key, Zap, Sparkles, Shield, ChevronDown, ChevronUp } from 'lucide-react';
+import { LogOut, User, Palette, Key, Zap, Sparkles, Shield } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 const INPUT_CLS = 'w-full rounded-xl border border-bg-tertiary bg-bg-secondary px-4 py-3 text-sm text-text-primary outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-all placeholder:text-text-muted';
@@ -26,7 +26,7 @@ function SettingRow({ label, description, children }: { label: string; descripti
   );
 }
 
-function SectionCard({ icon: Icon, title, children }: { icon: React.ComponentType<any>; title: string; children: React.ReactNode }) {
+function SectionCard({ icon: Icon, title, children }: { icon: React.ComponentType<{ size?: number; className?: string }>; title: string; children: React.ReactNode }) {
   return (
     <section>
       <h2 className="font-display text-base font-bold mb-3 text-text-primary flex items-center gap-2">
@@ -47,16 +47,16 @@ export function Settings() {
     geminiApiKey: '', geminiLiveModel: '',
     hintEnabled: false, hintProviderType: 'openai' as 'openai' | 'gemini',
     hintApiKey: '', hintBaseURL: '', hintModel: '',
+    transcriptEnabled: false,
+    transcriptApiKey: '', transcriptBaseURL: 'https://api.groq.com/openai/v1', transcriptModel: 'whisper-large-v3-turbo',
   });
   const [displayName, setDisplayName] = useState(user?.displayName || '');
-  const [showHintConfig, setShowHintConfig] = useState(false);
 
   useEffect(() => {
     dataService.getSettings().then(setSettings);
     if (mode === 'local') {
       const cfg = getAIConfig();
       setAiConfig(cfg);
-      setShowHintConfig(cfg.hintEnabled);
     }
   }, [mode]);
 
@@ -87,6 +87,10 @@ export function Settings() {
     localStorage.setItem('fluent_hint_api_key', aiConfig.hintApiKey);
     localStorage.setItem('fluent_hint_base_url', aiConfig.hintBaseURL);
     localStorage.setItem('fluent_hint_model', aiConfig.hintModel);
+    localStorage.setItem('fluent_transcript_enabled', String(aiConfig.transcriptEnabled));
+    localStorage.setItem('fluent_transcript_api_key', aiConfig.transcriptApiKey);
+    localStorage.setItem('fluent_transcript_base_url', aiConfig.transcriptBaseURL);
+    localStorage.setItem('fluent_transcript_model', aiConfig.transcriptModel);
     toast.success('AI configuration saved');
   };
 
@@ -325,6 +329,58 @@ export function Settings() {
                         value={aiConfig.hintModel}
                         onChange={e => setAiConfig({ ...aiConfig, hintModel: e.target.value })}
                         placeholder={aiConfig.hintProviderType === 'gemini' ? 'gemini-2.0-flash' : 'gpt-4o-mini'}
+                        className={INPUT_CLS}
+                      />
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Transcript / Whisper */}
+            <div className="p-4 sm:p-5">
+              <div className="flex items-center justify-between gap-4 mb-3">
+                <div className="flex-1">
+                  <p className="text-xs font-bold uppercase tracking-widest text-text-muted flex items-center gap-1.5 mb-0.5">
+                    <Zap size={11} /> Podcast Transcription (Whisper Compatible)
+                  </p>
+                  <p className="text-xs text-text-muted">Show transcripts in the podcast player (e.g. Groq Whisper)</p>
+                </div>
+                <Toggle
+                  checked={aiConfig.transcriptEnabled}
+                  onChange={c => setAiConfig({ ...aiConfig, transcriptEnabled: c })}
+                />
+              </div>
+              {aiConfig.transcriptEnabled && (
+                <div className="mt-3 space-y-3">
+                  <div>
+                    <label className={LABEL_CLS}>API Key</label>
+                    <input
+                      type="password" autoComplete="new-password"
+                      value={aiConfig.transcriptApiKey}
+                      onChange={e => setAiConfig({ ...aiConfig, transcriptApiKey: e.target.value })}
+                      placeholder="gsk_... (Groq) or sk-... (OpenAI)"
+                      className={INPUT_CLS}
+                    />
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className={LABEL_CLS}>Base URL</label>
+                      <input
+                        type="text"
+                        value={aiConfig.transcriptBaseURL}
+                        onChange={e => setAiConfig({ ...aiConfig, transcriptBaseURL: e.target.value })}
+                        placeholder="https://api.groq.com/openai/v1"
+                        className={INPUT_CLS}
+                      />
+                    </div>
+                    <div>
+                      <label className={LABEL_CLS}>Model</label>
+                      <input
+                        type="text"
+                        value={aiConfig.transcriptModel}
+                        onChange={e => setAiConfig({ ...aiConfig, transcriptModel: e.target.value })}
+                        placeholder="whisper-large-v3-turbo"
                         className={INPUT_CLS}
                       />
                     </div>

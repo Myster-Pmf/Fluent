@@ -1,9 +1,9 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Headphones, Upload, ChevronLeft, ChevronRight,
   Check, Mic, Square, Zap, Lock,
-  Clock, Layers, Star,
+  Clock, Layers, Star, FileText, Loader2,
 } from 'lucide-react';
 import { useDropzone } from 'react-dropzone';
 import { Card } from '@/components/ui/Card';
@@ -16,6 +16,7 @@ import { useRecorder } from '@/hooks/useRecorder';
 import { useSessionFlow } from '@/hooks/useSession';
 import { dataService } from '@/lib/dataService';
 import { useProgressStore } from '@/store/useProgressStore';
+import { getAIConfig } from '@/lib/config';
 import type { PodcastMeta, PodcastChunk } from '@/types';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
@@ -154,6 +155,9 @@ export function PodcastModule() {
   const [showUpload, setShowUpload] = useState(false);
   const [audioUrl, setAudioUrl] = useState<string | null>(null);
   const [recordingUrl, setRecordingUrl] = useState<string | null>(null);
+  const [transcript, setTranscript] = useState<string | null>(null);
+  const [transcriptLoading, setTranscriptLoading] = useState(false);
+  const [transcriptOpen, setTranscriptOpen] = useState(false);
 
   const { processPodcast, isProcessing, progress: uploadProgress } = useAudioChunker();
   const { isRecording, blob: recordingBlob, start: startRec, stop: stopRec, reset: resetRec } = useRecorder();
@@ -199,6 +203,49 @@ export function PodcastModule() {
     }
     return () => { if (url) URL.revokeObjectURL(url); };
   }, [recordingBlob]);
+
+  const fetchTranscript = useCallback(async (blob: Blob) => {
+    const cfg = getAIConfig();
+    if (!cfg.transcriptEnabled || !cfg.transcriptApiKey) {
+      toast.error('Transcription is not configured. Enable it in Settings → AI Configuration.');
+      return;
+    }
+    setTranscriptLoading(true);
+    setTranscript(null);
+    setTranscriptOpen(true);
+    try {
+      const formData = new FormData();
+      formData.append('file', new File([blob], 'segment.wav', { type: 'audio/wav' }));
+      formData.append('model', cfg.transcriptModel || 'whisper-large-v3-turbo');
+      formData.append('response_format', 'text');
+
+      const res = await fetch(`${cfg.transcriptBaseURL}/audio/transcriptions`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${cfg.transcriptApiKey}` },
+        body: formData,
+      });
+
+      if (!res.ok) {
+        const err = await res.text();
+        throw new Error(err || `HTTP ${res.status}`);
+      }
+
+      const text = await res.text();
+      setTranscript(text.trim());
+    } catch (e) {
+      toast.error(`Transcription failed: ${e instanceof Error ? e.message : 'Unknown error'}`);
+      setTranscript(null);
+      setTranscriptOpen(false);
+    } finally {
+      setTranscriptLoading(false);
+    }
+  }, []);
+
+  // Reset transcript when segment changes
+  useEffect(() => {
+    setTranscript(null);
+    setTranscriptOpen(false);
+  }, [currentChunkIndex]);
 
   const handleSelectPodcast = async (podcast: PodcastMeta) => {
     const chunkList = await dataService.getPodcastChunks(podcast.id);
@@ -333,13 +380,62 @@ export function PodcastModule() {
                 <div className="flex items-center gap-3 border-b border-bg-tertiary/50 px-5 py-3">
                   <div className="flex h-6 w-6 items-center justify-center rounded-full bg-accent text-white text-xs font-bold shrink-0">1</div>
                   <span className="font-semibold text-sm text-text-primary">Listen</span>
-                  <span className="ml-auto text-xs text-text-muted">
+                  <span className="text-xs text-text-muted">
                     {currentChunk.durationSeconds ? formatSeconds(currentChunk.durationSeconds) : '~3 min'}
                   </span>
+                  <button
+                    onClick={() => {
+                      if (transcriptOpen) {
+                        setTranscriptOpen(false);
+                      } else if (transcript) {
+                        setTranscriptOpen(true);
+                      } else {
+                        const chunk = chunks[currentChunkIndex];
+                        if (chunk?.blob) void fetchTranscript(chunk.blob);
+                      }
+                    }}
+                    className={cn(
+                      'ml-auto flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium transition-colors',
+                      transcriptOpen
+                        ? 'bg-accent/10 text-accent'
+                        : 'bg-bg-tertiary text-text-muted hover:bg-accent/10 hover:text-accent',
+                    )}
+                  >
+                    {transcriptLoading
+                      ? <Loader2 size={12} className="animate-spin" />
+                      : <FileText size={12} />
+                    }
+                    {transcriptLoading ? 'Loading…' : transcriptOpen ? 'Hide' : 'Transcript'}
+                  </button>
                 </div>
                 <div className="p-4 sm:p-5">
                   <AudioPlayer url={audioUrl} format="wav" title={`Segment ${currentChunkIndex + 1}`} />
                 </div>
+
+                {/* Transcript panel */}
+                <AnimatePresence>
+                  {transcriptOpen && (
+                    <motion.div
+                      initial={{ opacity: 0, height: 0 }}
+                      animate={{ opacity: 1, height: 'auto' }}
+                      exit={{ opacity: 0, height: 0 }}
+                      className="overflow-hidden border-t border-bg-tertiary/50"
+                    >
+                      <div className="p-4 sm:p-5">
+                        {transcriptLoading ? (
+                          <div className="flex items-center gap-2 text-sm text-text-muted">
+                            <Loader2 size={14} className="animate-spin text-accent" />
+                            Generating transcript…
+                          </div>
+                        ) : transcript ? (
+                          <p className="text-sm leading-relaxed text-text-secondary whitespace-pre-wrap">{transcript}</p>
+                        ) : (
+                          <p className="text-sm text-text-muted italic">No transcript available.</p>
+                        )}
+                      </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
               </Card>
 
               {/* Step 2 — Shadow */}
@@ -442,14 +538,15 @@ export function PodcastModule() {
   return (
     <div className="mx-auto max-w-3xl px-4 py-6 sm:py-8 lg:py-10">
       {/* Page header */}
-      <div className="mb-6 flex items-start justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blue-500/10 text-blue-500">
-            <Headphones size={22} />
+      <div className="mb-6 flex items-start justify-between gap-3">
+        <div className="flex items-center gap-2 sm:gap-3">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-500/10 text-blue-500 sm:h-11 sm:w-11">
+            <Headphones size={18} className="sm:hidden" />
+            <Headphones size={22} className="hidden sm:block" />
           </div>
           <div>
-            <h1 className="font-display text-xl font-bold text-text-primary sm:text-2xl">Podcast Shadowing</h1>
-            <p className="text-xs text-text-muted sm:text-sm">Listen, shadow, and build fluency.</p>
+            <h1 className="font-display text-base font-bold text-text-primary min-[360px]:text-lg sm:text-2xl">Podcast Shadowing</h1>
+            <p className="text-[10px] text-text-muted min-[360px]:text-xs sm:text-sm">Listen, shadow, and build fluency.</p>
           </div>
         </div>
         <Button
@@ -481,7 +578,7 @@ export function PodcastModule() {
                   <div className="flex flex-col items-center gap-3">
                     <div className="h-9 w-9 animate-spin rounded-full border-4 border-accent/20 border-t-accent" />
                     <p className="text-sm font-medium text-text-primary">{uploadProgress?.stage}…</p>
-                    <div className="mx-auto w-48 overflow-hidden rounded-full bg-bg-tertiary h-2">
+                    <div className="mx-auto w-full max-w-xs overflow-hidden rounded-full bg-bg-tertiary h-2">
                       <div
                         className="h-full rounded-full bg-accent transition-all"
                         style={{ width: `${uploadProgress?.percent ?? 0}%` }}
@@ -522,10 +619,10 @@ export function PodcastModule() {
       {/* Pending lessons */}
       {pendingLessons.length > 0 && (
         <section className="mb-6">
-          <h2 className="mb-3 font-display text-sm font-semibold text-text-muted uppercase tracking-wide">
+          <h2 className="mb-3 font-display text-sm font-semibold uppercase tracking-wide text-text-muted">
             Up Next
           </h2>
-          <div className="space-y-2.5">
+          <div className="grid gap-2.5 sm:grid-cols-2">
             {pendingLessons.map(p => (
               <LessonCard
                 key={p.id}
@@ -543,10 +640,10 @@ export function PodcastModule() {
       {/* Completed lessons */}
       {completedLessons.length > 0 && (
         <section>
-          <h2 className="mb-3 font-display text-sm font-semibold text-text-muted uppercase tracking-wide">
+          <h2 className="mb-3 font-display text-sm font-semibold uppercase tracking-wide text-text-muted">
             Completed
           </h2>
-          <div className="space-y-2.5">
+          <div className="grid gap-2.5 sm:grid-cols-2">
             {completedLessons.map(p => (
               <LessonCard
                 key={p.id}

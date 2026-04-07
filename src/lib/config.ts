@@ -16,6 +16,12 @@ export interface AIConfig {
   hintApiKey: string;
   hintBaseURL: string;
   hintModel: string;
+
+  // Transcript / Speech-to-Text (Whisper-compatible, e.g. Groq)
+  transcriptEnabled: boolean;
+  transcriptApiKey: string;
+  transcriptBaseURL: string;
+  transcriptModel: string;
 }
 
 export type AppMode = 'local' | 'cloud';
@@ -51,6 +57,10 @@ export function getAIConfig(): AIConfig {
       hintApiKey: localStorage.getItem('fluent_hint_api_key') || '',
       hintBaseURL: localStorage.getItem('fluent_hint_base_url') || 'https://openrouter.ai/api/v1',
       hintModel: localStorage.getItem('fluent_hint_model') || '',
+      transcriptEnabled: localStorage.getItem('fluent_transcript_enabled') === 'true',
+      transcriptApiKey: localStorage.getItem('fluent_transcript_api_key') || '',
+      transcriptBaseURL: localStorage.getItem('fluent_transcript_base_url') || 'https://api.groq.com/openai/v1',
+      transcriptModel: localStorage.getItem('fluent_transcript_model') || 'whisper-large-v3-turbo',
     };
   }
 
@@ -69,5 +79,9 @@ export function getAIConfig(): AIConfig {
     hintApiKey: '',
     hintBaseURL: '',
     hintModel: '',
+    transcriptEnabled: false,
+    transcriptApiKey: '',
+    transcriptBaseURL: 'https://api.groq.com/openai/v1',
+    transcriptModel: 'whisper-large-v3-turbo',
   };
 }

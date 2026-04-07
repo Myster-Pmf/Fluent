@@ -171,21 +171,21 @@ export function AudioPlayer({ url, title, onTimeUpdate, onEnded }: AudioPlayerPr
   };
 
   return (
-    <div className="w-full flex flex-col items-center bg-bg-secondary rounded-2xl p-6 shadow-sm border border-bg-tertiary">
-      <div className="text-center mb-6">
-        <h3 className="font-display font-semibold text-lg line-clamp-1">{title}</h3>
+    <div className="w-full min-w-0 flex flex-col items-center bg-bg-secondary rounded-2xl p-4 sm:p-6 shadow-sm border border-bg-tertiary overflow-hidden">
+      <div className="text-center mb-4 sm:mb-6 w-full min-w-0">
+        <h3 className="font-display font-semibold text-base sm:text-lg line-clamp-1 px-2">{title}</h3>
         {!isReady && (
           <p className="text-xs text-text-muted mt-1 animate-pulse">Loading audio…</p>
         )}
       </div>
 
       {/* Progress Bar */}
-      <div className="w-full flex items-center gap-4 mb-8">
-        <span className="font-mono text-sm text-text-muted w-12 text-right">
+      <div className="w-full min-w-0 flex items-center gap-2 sm:gap-4 mb-6 sm:mb-8">
+        <span className="font-mono text-xs sm:text-sm text-text-muted w-9 sm:w-12 text-right shrink-0">
           {formatDuration(progress)}
         </span>
 
-        <div className="flex-1 relative flex items-center h-4">
+        <div className="flex-1 min-w-0 relative flex items-center h-4">
           <input
             type="range"
             min="0"
@@ -227,35 +227,35 @@ export function AudioPlayer({ url, title, onTimeUpdate, onEnded }: AudioPlayerPr
           />
         </div>
 
-        <span className="font-mono text-sm text-text-muted w-12">
+        <span className="font-mono text-xs sm:text-sm text-text-muted w-9 sm:w-12 shrink-0">
           {formatDuration(duration)}
         </span>
       </div>
 
       {/* Controls */}
-      <div className="flex items-center justify-between w-full max-w-sm">
+      <div className="flex items-center justify-between w-full max-w-sm min-w-0">
         <button
           onClick={cycleSpeed}
-          className="w-12 h-10 rounded-xl bg-bg-tertiary/50 text-text-secondary font-medium text-sm hover:bg-bg-tertiary transition-colors"
+          className="w-10 h-9 sm:w-12 sm:h-10 rounded-xl bg-bg-tertiary/50 text-text-secondary font-medium text-xs sm:text-sm hover:bg-bg-tertiary transition-colors shrink-0"
         >
           {speed}x
         </button>
 
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-3 sm:gap-4">
           <button
             onClick={() => skip(-15)}
             disabled={!isReady}
-            className="p-3 text-text-secondary hover:text-text-primary transition-colors disabled:opacity-40"
+            className="p-2 sm:p-3 text-text-secondary hover:text-text-primary transition-colors disabled:opacity-40"
             aria-label="Rewind 15s"
           >
-            <Rewind size={24} />
+            <Rewind size={22} />
           </button>
 
           <button
             onClick={togglePlay}
             disabled={!isReady}
             className={cn(
-              'w-16 h-16 rounded-full text-white flex items-center justify-center shadow-md transition-all',
+              'w-14 h-14 sm:w-16 sm:h-16 rounded-full text-white flex items-center justify-center shadow-md transition-all shrink-0',
               isReady
                 ? 'bg-accent shadow-accent/20 hover:scale-105 active:scale-95'
                 : 'bg-accent/40 cursor-not-allowed'
@@ -263,31 +263,31 @@ export function AudioPlayer({ url, title, onTimeUpdate, onEnded }: AudioPlayerPr
             aria-label={isPlaying ? 'Pause' : 'Play'}
           >
             {isPlaying
-              ? <Pause size={32} fill="currentColor" />
-              : <Play size={32} fill="currentColor" className="translate-x-[2px]" />
+              ? <Pause size={28} fill="currentColor" />
+              : <Play size={28} fill="currentColor" className="translate-x-[2px]" />
             }
           </button>
 
           <button
             onClick={() => skip(15)}
             disabled={!isReady}
-            className="p-3 text-text-secondary hover:text-text-primary transition-colors disabled:opacity-40"
+            className="p-2 sm:p-3 text-text-secondary hover:text-text-primary transition-colors disabled:opacity-40"
             aria-label="Skip 15s"
           >
-            <FastForward size={24} />
+            <FastForward size={22} />
           </button>
         </div>
 
         <button
           onClick={toggleLoop}
           disabled={!isReady}
-          className={cn('w-12 h-10 rounded-xl flex items-center justify-center transition-colors disabled:opacity-40', {
+          className={cn('w-10 h-9 sm:w-12 sm:h-10 rounded-xl flex items-center justify-center transition-colors disabled:opacity-40 shrink-0', {
             'bg-warning border border-warning-light text-bg-primary': loopRegion !== null,
             'bg-bg-tertiary/50 text-text-secondary hover:bg-bg-tertiary': loopRegion === null,
           })}
           aria-label="Toggle loop"
         >
-          <Repeat size={18} />
+          <Repeat size={16} />
         </button>
       </div>
 
