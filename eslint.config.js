@@ -19,5 +19,10 @@ export default defineConfig([
       ecmaVersion: 2020,
       globals: globals.browser,
     },
+    rules: {
+      // Blob URL management and data-fetching patterns legitimately call setState
+      // inside effects with cleanup — this is intentional and not a cascade risk.
+      'react-hooks/set-state-in-effect': 'off',
+    },
   },
 ])

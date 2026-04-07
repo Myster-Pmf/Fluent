@@ -88,7 +88,13 @@ export interface PodcastMeta {
   id: string;
   userId?: string;
   name: string;
-  totalChunks: number;
+  // Lesson grouping (2 segments per lesson)
+  sourcePodcastId?: string;   // The upload batch this lesson belongs to
+  sourcePodcastName?: string; // The original file name before splitting
+  lessonIndex?: number;       // 0-based index within the source upload
+  totalLessons?: number;      // How many lessons in total from this upload
+  totalChunks: number;        // Segments in this lesson (1 or 2)
+  totalDurationSeconds?: number;
   chunkDurationMinutes: number;
   fileUrl?: string;
   category?: string;
@@ -100,6 +106,13 @@ export interface PodcastChunk {
   id: string;
   podcastId: string;
   podcastName: string;
+  // Lesson context
+  sourcePodcastId?: string;
+  sourcePodcastName?: string;
+  lessonIndex?: number;
+  totalLessons?: number;
+  lessonTitle?: string;
+  segmentInLesson?: number;   // 1 or 2
   chunkIndex: number;
   totalChunks: number;
   durationSeconds: number;

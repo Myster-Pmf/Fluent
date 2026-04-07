@@ -1,6 +1,6 @@
 /**
- * Podcast audio chunking — decodes audio, slices it into time segments,
- * re-encodes each chunk as WAV.
+ * Podcast audio chunking — decodes audio, slices it into 3-minute segments,
+ * and groups two segments into a single podcast lesson (~6 minutes).
  */
 import audioBufferToWav from 'audiobuffer-to-wav';
 import type { PodcastChunk, PodcastMeta } from '@/types';
@@ -14,8 +14,6 @@ export interface ChunkingProgress {
 }
 
 export type ChunkingProgressCallback = (progress: ChunkingProgress) => void;
-
-// ─── Slice AudioBuffer ────────────────────────────────────────────────────────
 
 function sliceAudioBuffer(
   buffer: AudioBuffer,
@@ -47,23 +45,20 @@ function sliceAudioBuffer(
   return newBuffer;
 }
 
-// ─── Main Chunking Function ───────────────────────────────────────────────────
-
 export interface ChunkResult {
-  podcastMeta: PodcastMeta;
+  podcastMetas: PodcastMeta[];
   chunks: Array<{ chunk: PodcastChunk; blob: Blob }>;
 }
 
 export async function chunkAudioFile(
   file: File,
   podcastName: string,
-  chunkDurationMinutes: number,
+  segmentDurationMinutes: number,
   onProgress?: ChunkingProgressCallback
 ): Promise<ChunkResult> {
-  const podcastId = generateId();
-  const chunkDurationSec = chunkDurationMinutes * 60;
+  const uploadGroupId = generateId();
+  const segmentDurationSec = segmentDurationMinutes * 60;
 
-  // 1. Decode
   onProgress?.({ stage: 'decoding', current: 0, total: 1, percent: 0 });
   const arrayBuffer = await file.arrayBuffer();
   const audioContext = new AudioContext();
@@ -78,51 +73,74 @@ export async function chunkAudioFile(
   }
 
   const totalDuration = audioBuffer.duration;
-  const totalChunks = Math.ceil(totalDuration / chunkDurationSec);
+  const totalSegments = Math.ceil(totalDuration / segmentDurationSec);
+  const totalLessons = Math.ceil(totalSegments / 2);
 
-  onProgress?.({ stage: 'chunking', current: 0, total: totalChunks, percent: 10 });
+  onProgress?.({ stage: 'chunking', current: 0, total: totalSegments, percent: 10 });
 
-  // 2. Slice into chunks
+  const podcastMetas: PodcastMeta[] = [];
   const chunks: Array<{ chunk: PodcastChunk; blob: Blob }> = [];
 
-  for (let i = 0; i < totalChunks; i++) {
-    const startSec = i * chunkDurationSec;
-    const endSec = Math.min((i + 1) * chunkDurationSec, totalDuration);
-    const durationSec = endSec - startSec;
+  for (let lessonIndex = 0; lessonIndex < totalLessons; lessonIndex++) {
+    const lessonId = generateId();
+    const lessonNumber = lessonIndex + 1;
+    const lessonStartSegment = lessonIndex * 2;
+    const lessonEndSegmentExclusive = Math.min(lessonStartSegment + 2, totalSegments);
+    const lessonSegmentCount = lessonEndSegmentExclusive - lessonStartSegment;
+    let lessonDurationSeconds = 0;
 
-    const slicedBuffer = sliceAudioBuffer(audioBuffer, startSec, endSec);
-    const wavBuffer = audioBufferToWav(slicedBuffer);
-    const blob = new Blob([wavBuffer], { type: 'audio/wav' });
+    for (let segmentOffset = 0; segmentOffset < lessonSegmentCount; segmentOffset++) {
+      const globalSegmentIndex = lessonStartSegment + segmentOffset;
+      const startSec = globalSegmentIndex * segmentDurationSec;
+      const endSec = Math.min((globalSegmentIndex + 1) * segmentDurationSec, totalDuration);
+      const durationSec = endSec - startSec;
 
-    const chunk: PodcastChunk = {
-      id: generateId(),
-      podcastId,
-      podcastName,
-      chunkIndex: i,
-      totalChunks,
-      durationSeconds: Math.round(durationSec),
-      blob,
-      isCompleted: false,
-    };
+      const slicedBuffer = sliceAudioBuffer(audioBuffer, startSec, endSec);
+      const wavBuffer = audioBufferToWav(slicedBuffer);
+      const blob = new Blob([wavBuffer], { type: 'audio/wav' });
 
-    chunks.push({ chunk, blob });
+      lessonDurationSeconds += Math.round(durationSec);
 
-    const percent = 10 + Math.round(((i + 1) / totalChunks) * 80);
-    onProgress?.({ stage: 'chunking', current: i + 1, total: totalChunks, percent });
+      const chunk: PodcastChunk = {
+        id: generateId(),
+        podcastId: lessonId,
+        podcastName: `${podcastName} · Part ${lessonNumber}`,
+        sourcePodcastId: uploadGroupId,
+        sourcePodcastName: podcastName,
+        lessonIndex,
+        totalLessons,
+        lessonTitle: `${podcastName} · Part ${lessonNumber}`,
+        segmentInLesson: segmentOffset + 1,
+        chunkIndex: segmentOffset,
+        totalChunks: lessonSegmentCount,
+        durationSeconds: Math.round(durationSec),
+        blob,
+        isCompleted: false,
+      };
+
+      chunks.push({ chunk, blob });
+
+      const percent = 10 + Math.round(((globalSegmentIndex + 1) / totalSegments) * 80);
+      onProgress?.({ stage: 'chunking', current: globalSegmentIndex + 1, total: totalSegments, percent });
+    }
+
+    podcastMetas.push({
+      id: lessonId,
+      name: `${podcastName} · Part ${lessonNumber}`,
+      sourcePodcastId: uploadGroupId,
+      sourcePodcastName: podcastName,
+      lessonIndex,
+      totalLessons,
+      totalChunks: lessonSegmentCount,
+      chunkDurationMinutes: segmentDurationMinutes,
+      totalDurationSeconds: lessonDurationSeconds,
+      isAdminContent: false,
+      createdAt: new Date(),
+    });
   }
 
-  onProgress?.({ stage: 'saving', current: 0, total: totalChunks, percent: 90 });
+  onProgress?.({ stage: 'saving', current: 0, total: chunks.length, percent: 90 });
+  onProgress?.({ stage: 'done', current: chunks.length, total: chunks.length, percent: 100 });
 
-  const podcastMeta: PodcastMeta = {
-    id: podcastId,
-    name: podcastName,
-    totalChunks,
-    chunkDurationMinutes,
-    isAdminContent: false,
-    createdAt: new Date(),
-  };
-
-  onProgress?.({ stage: 'done', current: totalChunks, total: totalChunks, percent: 100 });
-
-  return { podcastMeta, chunks };
+  return { podcastMetas, chunks };
 }

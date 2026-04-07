@@ -356,7 +356,7 @@ export class GeminiLiveSession {
     }
 
     const buffer = this.outputContext.createBuffer(1, samples.length, RECEIVE_SAMPLE_RATE);
-    buffer.copyToChannel(samples, 0);
+    buffer.getChannelData(0).set(samples);
 
     const source = this.outputContext.createBufferSource();
     source.buffer = buffer;
