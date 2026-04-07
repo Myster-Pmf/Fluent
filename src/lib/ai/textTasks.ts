@@ -257,7 +257,7 @@ export async function generateResponseHint(
 ): Promise<string> {
   const config = getAIConfig();
 
-  if (!config.hintEnabled || !config.hintModel) {
+  if (!config.hintEnabled) {
     throw new Error('Hint provider not configured');
   }
 
@@ -283,21 +283,40 @@ Your job: given the conversation so far, suggest a natural, contextually appropr
   let model: string;
 
   if (config.hintProviderType === 'gemini') {
+    const apiKey = config.hintApiKey || config.geminiApiKey;
+    if (!apiKey) {
+      throw new Error('Gemini hint API key not configured');
+    }
+
     // Use Gemini via OpenAI-compatible endpoint
     client = new OpenAI({
-      apiKey: config.hintApiKey || config.geminiApiKey,
+      apiKey,
       baseURL: 'https://generativelanguage.googleapis.com/v1beta/openai/',
       dangerouslyAllowBrowser: true,
     });
     model = config.hintModel || 'gemini-2.0-flash';
   } else {
+    const apiKey = config.hintApiKey || config.apiKey;
+    const baseURL = config.hintBaseURL || config.baseURL;
+    const modelName = config.hintModel || config.model;
+
+    if (!apiKey) {
+      throw new Error('OpenAI-compatible API key not configured');
+    }
+    if (!baseURL) {
+      throw new Error('OpenAI-compatible base URL not configured');
+    }
+    if (!modelName) {
+      throw new Error('OpenAI-compatible model not configured');
+    }
+
     // OpenAI-compatible
     client = new OpenAI({
-      apiKey: config.hintApiKey || config.apiKey,
-      baseURL: config.hintBaseURL || config.baseURL,
+      apiKey,
+      baseURL,
       dangerouslyAllowBrowser: true,
     });
-    model = config.hintModel || config.model;
+    model = modelName;
   }
 
   const response = await client.chat.completions.create({
