@@ -87,13 +87,13 @@ export function Progress() {
 
       <div className="grid gap-6 lg:grid-cols-3 mb-6">
         {/* Calendar */}
-        <div className="lg:col-span-1">
+        <div className="min-w-0 lg:col-span-1">
           <StreakCalendar activeDays={activeDays} />
         </div>
 
         {/* Heatmap */}
-        <div className="lg:col-span-2">
-          <Card className="p-4 sm:p-6 overflow-hidden h-full">
+        <div className="min-w-0 lg:col-span-2">
+          <Card className="h-full overflow-hidden p-4 sm:p-6">
             <h3 className="font-display font-semibold text-base mb-3 flex items-center gap-2">
               <Calendar size={16} className="text-accent" /> Activity Heatmap
             </h3>

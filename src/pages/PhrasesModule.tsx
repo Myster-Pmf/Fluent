@@ -12,7 +12,7 @@ import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 
 const TOPICS = ['Travel & Restaurants', 'Business & Work', 'Daily Life', 'Shopping', 'Health & Fitness', 'Technology', 'Social & Culture'];
-const STYLES = ['casual', 'formal', 'idiomatic'];
+const STYLES = ['casual', 'formal', 'mixed'];
 
 export function PhrasesModule() {
   const navigate = useNavigate();
@@ -25,7 +25,7 @@ export function PhrasesModule() {
   const [wordInfo, setWordInfo] = useState<{ phonetic: string; example: string } | null>(null);
   const [isLoadingPhonetics, setIsLoadingPhonetics] = useState(false);
   const [topic, setTopic] = useState('Travel & Restaurants');
-  const [style, setStyle] = useState<'casual' | 'formal' | 'idiomatic'>('casual');
+  const [style, setStyle] = useState<'casual' | 'formal' | 'mixed'>('casual');
   const [showGenOptions, setShowGenOptions] = useState(false);
 
   // Use ref so startTime doesn't reset on re-render
